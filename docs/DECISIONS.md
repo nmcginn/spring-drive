@@ -4,7 +4,7 @@ Short records of choices that would otherwise get re-litigated. Add them as they
 
 A physical parameter is not a decision. It goes in `PHYSICS.md`. A decision belongs here when it is about how the model or the site is built: an integrator, a control law's update rate, a dependency, a test strategy.
 
-Decisions 1 to 9 record choices `PLAN.md` and `CLAUDE.md` made before any code existed. Decisions 10 and 11 came with the nightly-loop setup. Decisions 12 to 18 came with M0. Decisions 19 to 22, and an amendment to 6, came with M1. Decisions 23 and 24 came with M2. Decisions 25 and 26 answered the maintainer's open questions after M2. Decisions 27 to 30 came with M3. Decisions 31 and 32 came with M4. Decision 33 came with M5. Decision 34 came with M6. Decision 35, and an amendment to 20, answered the open question M5 raised. Decision 43 answered five of the questions the M10 plan raised.
+Decisions 1 to 9 record choices `PLAN.md` and `CLAUDE.md` made before any code existed. Decisions 10 and 11 came with the nightly-loop setup. Decisions 12 to 18 came with M0. Decisions 19 to 22, and an amendment to 6, came with M1. Decisions 23 and 24 came with M2. Decisions 25 and 26 answered the maintainer's open questions after M2. Decisions 27 to 30 came with M3. Decisions 31 and 32 came with M4. Decision 33 came with M5. Decision 34 came with M6. Decision 35, and an amendment to 20, answered the open question M5 raised. Decisions 43 and 44 answered the questions the M10 plan raised.
 
 ---
 
@@ -353,7 +353,7 @@ Not in scope: `theme-color`, a web app manifest, and structured data (JSON-LD). 
 
 ### 43. M10 is wanted: going train, regulator, and hands, in part colours, turned by a horizontal drag, with three.js as a lazy chunk
 
-The maintainer's answers, on 2026-12-20, to five of the six questions the M10 plan raised. The sixth, whether the model is a schematic or a replica of the 9R, is still open, and it still blocks M10a.
+The maintainer's answers, on 2026-12-20, to five of the six questions the M10 plan raised. The sixth, whether the model is a schematic or a replica of the 9R, is decision 44.
 
 - **M10 is wanted.** `PLAN.md` lists `movement-3d` as optional. It is now scheduled, as M10a to M10c.
 - **three.js is accepted as a lazy chunk of about 149 kB gzipped.** That is about four times all of the page's JavaScript today. It is fetched only as the widget's slot nears the viewport, as every widget is (`src/widgets/registry.ts`), so a reader who never reaches section 7 never downloads it. This confirms decision 7, which allowed three.js in this widget alone. Its version, and how it is tree-shaken, are M10b's to record.
@@ -362,3 +362,13 @@ The maintainer's answers, on 2026-12-20, to five of the six questions the M10 pl
   - *Rejected:* finished metal, which looks more like a watch but breaks the colour link; and metal with a part taking its colour when its name is focused, which needs a hover to see what the article's other widgets show at rest.
 - **On touch, a horizontal drag spins the model about the movement's axis, and a vertical swipe scrolls the page.** The canvas sets `touch-action: pan-y`, so the browser keeps vertical scrolling, and tilting is left to the camera preset buttons. At 380 px the widget is most of the screen, and a widget that took every drag would trap a reader scrolling past it. With a mouse, a drag turns the model freely; arrow keys turn it from the keyboard.
   - *Rejected:* a one-finger drag in any direction, which takes over scrolling; and two fingers to turn, which few readers would discover and which conflicts with pinch-zoom.
+
+### 44. The 3D movement is a schematic, generated in code, not a replica of the 9R
+
+The maintainer's answer, on 2026-12-20, to the last of the M10 plan's questions: "it doesn't need to be 9R exactly."
+
+- **Every part is generated in code** from M10a's table of tooth counts, modules, centres, and heights, and from a few simple outlines for plates and bridges. No modelled asset is loaded, so there is no glTF loader and no asset to keep in step with the code. Every size and position traces to a `PHYSICS.md` row labelled assumption, and tests can prove that wheels mesh, that nothing overlaps, and that the train equals `GEAR_RATIO` exactly.
+- **The layout is chosen for clarity, as compact as a real movement.** The parts the article has introduced (the barrel, the train, the glide wheel and its coil, the crystal, the IC, the hands) are placed where they read well from the camera presets. Nothing claims that the 9R puts them there, and nothing is traced from Seiko's renderings.
+- **The article presents it as a model of how a Spring Drive works.** The PROSE stub beside the slot says so, as the regulator is presented as a model of the principle (decision 6). Tooth counts appear on screen only as the model's.
+- **A replica stays possible later.** The kinematics (M10a) and the widget's controls, tests, and budget (M10b) do not depend on the geometry, which lives in one module. If a properly sourced model of the 9R turns up, it can replace that module without redoing the rest. Real tooth counts, if published, would be a physics change (to `BARREL_TURNS_FULL` and `GEAR_RATIO`), handled as one.
+  - *Rejected:* a replica of the 9R. Its dimensions, tooth counts, and wheel positions are not published. It would need a model built from a physical movement or by an artist, which the nightly loop cannot produce or check, and it would invite readers to take assumed tooth counts as the 9R's.

@@ -13,22 +13,16 @@ If a task turns out to be larger than one PR, land the smallest **complete** sli
 Update this at the end of every session.
 
 - Current milestone: none. M9 is done. M0 merged as #2, M1 as #5, M2 as #6, M3 as #8, M4 as #9, M5 as #10, M6 as #11, decision 35 as #12, M7 as #13, M7b as #14, M8 as #15, the loop e2e fix as #16, M9a as #17, M9b as #18, M9c as #19, and M9d as #20.
-- Last session: 2026-12-20, planning only, at the maintainer's request. M10 is split into M10a to M10c, with what a scratch spike measured (three.js's weight, WebGL in CI's Chromium, the cost of drawing a frame). The maintainer answered five of the plan's six questions (decision 43); schematic or replica is still open. No code, no new parameter.
+- Last session: 2026-12-20, planning only, at the maintainer's request. M10 is split into M10a to M10c, with what a scratch spike measured (three.js's weight, WebGL in CI's Chromium, the cost of drawing a frame). The maintainer answered all six of the plan's questions: M10 is wanted, and it is a schematic (decisions 43 and 44). No code, no new parameter.
 - Open PRs waiting on review: none.
 - For the maintainer, not blocking anything: once the site has its public address, set `SITE_URL` in Cloudflare Pages for Production (README, Deployment). Until then, previews show the card from each deployment's own address, and the page has no canonical URL.
-- Next up: nothing the loop may start. Every milestone through M9 is done. M10a waits on one question below, schematic or replica. Until it is answered, a night is best spent on review feedback, or on an idea below if the maintainer schedules one.
+- Next up: M10a, the train's tooth counts. Every milestone through M9 is done.
 
 ## Open questions for the maintainer
 
 Questions the nightly loop could not answer without guessing at physics, architecture, or the article's structure. Each one names the task it blocks. When the maintainer answers, record the answer in `docs/DECISIONS.md`, add a *Decided* note to the task pointing at it, and delete the question here.
 
-One question blocks **M10a**, and through it M10b and M10c. The other five the M10 plan raised are answered in decision 43.
-
-- **Schematic or replica?** Blocks M10a, whose tooth counts and layout depend on it, and M10b, whose geometry does.
-  - *(a) A schematic.* Every part is generated in code from M10a's table, so every size and position traces to a `PHYSICS.md` row labelled assumption, and tests can prove that wheels mesh and nothing overlaps. The layout is chosen to read clearly and to be as compact as a real movement, without claiming to show where the 9R puts each part. The article presents it as a model of how a Spring Drive works, as it does the regulator (decision 6). The loop can build it and check it.
-  - *(b) A replica of the 9R.* It would show the real bridges, plates, and wheel positions. None of that is published: Seiko's pages, instructions, and cutaway renderings show the arrangement but give no dimensions, no tooth counts, and no wheel positions. A replica needs a model built from a physical movement, or a 3D asset made by the maintainer or an artist, loaded with three.js's glTF loader (one more chunk), and checked by a person against references, because the loop has nothing to check it against. It would still turn on assumed tooth counts, and a model that looks like the real movement invites the reader to trust those as the 9R's. Modelling from Seiko's own renderings also raises a question of their rights that a model built from scratch does not.
-  - *Either way,* the kinematics (M10a) and the widget's controls, tests, and budget (M10b) are the same. Only the geometry module differs, so a schematic built now could have a replica's asset swapped in later without redoing the rest.
-  - *Recommended: (a).*
+- (none open.) The M10 plan's six questions are answered in decisions 43 and 44.
 
 ---
 
@@ -182,7 +176,7 @@ Split along its four items, as its acceptance asked, because they touch differen
 
 ## M10 (optional): `movement-3d`
 
-Planned on 2026-12-20, at the maintainer's request, and split into three tasks the way M9 was, along surfaces: a kinematic sim module, the widget, and an exploded view. The maintainer has said M10 is wanted, and answered five of the six questions the plan raised (decision 43). The sixth, schematic or replica, is under **Open questions**, and none of these tasks may start until it is answered.
+Planned on 2026-12-20, at the maintainer's request, and split into three tasks the way M9 was, along surfaces: a kinematic sim module, the widget, and an exploded view. The maintainer has said M10 is wanted and answered every question the plan raised: what it shows, how it looks, how touch turns it, and three.js's weight (decision 43), and that it is a schematic, not a replica of the 9R (decision 44).
 
 **What a scratch spike on the build container measured** (nothing was added to the repository):
 
@@ -195,8 +189,8 @@ Planned on 2026-12-20, at the maintainer's request, and split into three tasks t
 ### M10a: The train's tooth counts
 
 - [ ] **Tooth counts and a layout for the going train that reproduce `GEAR_RATIO` exactly, as a pure kinematic module.**
-  *Needs:* M9, and an answer to the open question, schematic or replica.
-  *Decided:* M10 is wanted, and the model shows the going train, the tri-synchro regulator, and the hands, with no automatic winding, power reserve indicator, or date (decision 43). Tooth counts are needed only for those.
+  *Needs:* M9.
+  *Decided:* M10 is wanted, and the model shows the going train, the tri-synchro regulator, and the hands, with no automatic winding, power reserve indicator, or date (decision 43). Tooth counts are needed only for those. The model is a schematic: the layout is chosen for clarity and compactness, not taken from the 9R, and every size is an assumption (decision 44).
   *Scope:* a module in `src/sim` (in `train.ts`, or a new `gearing.ts`) that gives every wheel and pinion its tooth count, its module, its arbor's centre, and its height in the stack. The values go in `params.ts`, each with a `PHYSICS.md` row labelled assumption, and a derivation, D14. It has pure functions for each arbor's angle and speed given the glide wheel's angle, and for the phase at which each pair meshes, so that drawn teeth interleave. Nothing renders yet. This is "a sim module nothing uses yet", which `CLAUDE.md` allows as a split.
   *Acceptance:*
   - The product of the train's ratios equals `GEAR_RATIO` exactly, asserted in integer arithmetic on the tooth counts, not to a tolerance.
