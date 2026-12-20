@@ -13,23 +13,22 @@ If a task turns out to be larger than one PR, land the smallest **complete** sli
 Update this at the end of every session.
 
 - Current milestone: none. M9 is done. M0 merged as #2, M1 as #5, M2 as #6, M3 as #8, M4 as #9, M5 as #10, M6 as #11, decision 35 as #12, M7 as #13, M7b as #14, M8 as #15, the loop e2e fix as #16, M9a as #17, M9b as #18, M9c as #19, and M9d as #20.
-- Last session: 2026-12-20, planning only, at the maintainer's request. M10 is split into M10a to M10c, with what a scratch spike measured (three.js's weight, WebGL in CI's Chromium, the cost of drawing a frame) and six questions for the maintainer. No code, no new parameter.
+- Last session: 2026-12-20, planning only, at the maintainer's request. M10 is split into M10a to M10c, with what a scratch spike measured (three.js's weight, WebGL in CI's Chromium, the cost of drawing a frame). The maintainer answered five of the plan's six questions (decision 43); schematic or replica is still open. No code, no new parameter.
 - Open PRs waiting on review: none.
 - For the maintainer, not blocking anything: once the site has its public address, set `SITE_URL` in Cloudflare Pages for Production (README, Deployment). Until then, previews show the card from each deployment's own address, and the page has no canonical URL.
-- Next up: nothing the loop may start. Every milestone through M9 is done. M10a waits on the six M10 questions below. Until they are answered, a night is best spent on review feedback, or on an idea below if the maintainer schedules one.
+- Next up: nothing the loop may start. Every milestone through M9 is done. M10a waits on one question below, schematic or replica. Until it is answered, a night is best spent on review feedback, or on an idea below if the maintainer schedules one.
 
 ## Open questions for the maintainer
 
 Questions the nightly loop could not answer without guessing at physics, architecture, or the article's structure. Each one names the task it blocks. When the maintainer answers, record the answer in `docs/DECISIONS.md`, add a *Decided* note to the task pointing at it, and delete the question here.
 
-These six block **M10a**, and through it M10b and M10c. Each has a recommendation, but the choice is the maintainer's.
+One question blocks **M10a**, and through it M10b and M10c. The other five the M10 plan raised are answered in decision 43.
 
-1. **Is M10 wanted?** `PLAN.md` lists it as optional, to be built only if time allows. The plan above assumes yes.
-2. **Schematic or replica?** (a) A schematic: a believable movement generated in code, its layout loosely after Seiko's published cutaway and exploded imagery, its tooth counts and dimensions assumptions, and the article calling it a model. (b) A replica of the real 9R. That needs dimensions and a layout nobody publishes, or a modelled asset from the maintainer or an artist, which the nightly loop cannot produce or check. *Recommended: (a).*
-3. **Which parts?** The going train, the tri-synchro regulator (glide wheel, coil, IC, crystal), and the hands, or also the automatic winding (the 9R65's Magic Lever and oscillating weight), the power reserve indicator, and the date? Automatic winding has nothing to do with timekeeping and would double the part count. It would also bring a second "rotor" into an article whose code already calls the glide wheel the rotor. *Recommended: going train, regulator, and hands only.*
-4. **What does it look like?** (a) Every part in its palette colour, lit softly, as a diagram: the same colours as the prose and the 2D widgets (decision 40). (b) Finished metal (brass, rhodium, blued screws), which looks more like a watch but breaks the colour link to the prose. (c) Metal, with a part taking its colour when its name is focused or hovered. *Recommended: (a).*
-5. **How does touch turn it?** (a) A one-finger drag turns the model in any direction. The widget then takes over scrolling wherever the finger lands on it, which at 380 px is most of the screen. (b) A horizontal drag spins the model about its axis, a vertical swipe scrolls the page as normal, and tilting is left to the preset buttons. (c) Two fingers turn the model and one finger scrolls. *Recommended: (b).*
-6. **Is a 149 kB (gzipped) lazy chunk acceptable?** It is about four times all of the page's JavaScript today. Readers who never reach section 7 never fetch it. *Recommended: yes, as `PLAN.md` already allows.*
+- **Schematic or replica?** Blocks M10a, whose tooth counts and layout depend on it, and M10b, whose geometry does.
+  - *(a) A schematic.* Every part is generated in code from M10a's table, so every size and position traces to a `PHYSICS.md` row labelled assumption, and tests can prove that wheels mesh and nothing overlaps. The layout is chosen to read clearly and to be as compact as a real movement, without claiming to show where the 9R puts each part. The article presents it as a model of how a Spring Drive works, as it does the regulator (decision 6). The loop can build it and check it.
+  - *(b) A replica of the 9R.* It would show the real bridges, plates, and wheel positions. None of that is published: Seiko's pages, instructions, and cutaway renderings show the arrangement but give no dimensions, no tooth counts, and no wheel positions. A replica needs a model built from a physical movement, or a 3D asset made by the maintainer or an artist, loaded with three.js's glTF loader (one more chunk), and checked by a person against references, because the loop has nothing to check it against. It would still turn on assumed tooth counts, and a model that looks like the real movement invites the reader to trust those as the 9R's. Modelling from Seiko's own renderings also raises a question of their rights that a model built from scratch does not.
+  - *Either way,* the kinematics (M10a) and the widget's controls, tests, and budget (M10b) are the same. Only the geometry module differs, so a schematic built now could have a replica's asset swapped in later without redoing the rest.
+  - *Recommended: (a).*
 
 ---
 
@@ -183,7 +182,7 @@ Split along its four items, as its acceptance asked, because they touch differen
 
 ## M10 (optional): `movement-3d`
 
-Planned on 2026-12-20, at the maintainer's request, and split into three tasks the way M9 was, along surfaces: a kinematic sim module, the widget, and an exploded view. None of them may start until the maintainer has answered the M10 questions under **Open questions**, because the answers decide what is modelled and how it looks.
+Planned on 2026-12-20, at the maintainer's request, and split into three tasks the way M9 was, along surfaces: a kinematic sim module, the widget, and an exploded view. The maintainer has said M10 is wanted, and answered five of the six questions the plan raised (decision 43). The sixth, schematic or replica, is under **Open questions**, and none of these tasks may start until it is answered.
 
 **What a scratch spike on the build container measured** (nothing was added to the repository):
 
@@ -196,7 +195,8 @@ Planned on 2026-12-20, at the maintainer's request, and split into three tasks t
 ### M10a: The train's tooth counts
 
 - [ ] **Tooth counts and a layout for the going train that reproduce `GEAR_RATIO` exactly, as a pure kinematic module.**
-  *Needs:* M9, and answers to the M10 questions.
+  *Needs:* M9, and an answer to the open question, schematic or replica.
+  *Decided:* M10 is wanted, and the model shows the going train, the tri-synchro regulator, and the hands, with no automatic winding, power reserve indicator, or date (decision 43). Tooth counts are needed only for those.
   *Scope:* a module in `src/sim` (in `train.ts`, or a new `gearing.ts`) that gives every wheel and pinion its tooth count, its module, its arbor's centre, and its height in the stack. The values go in `params.ts`, each with a `PHYSICS.md` row labelled assumption, and a derivation, D14. It has pure functions for each arbor's angle and speed given the glide wheel's angle, and for the phase at which each pair meshes, so that drawn teeth interleave. Nothing renders yet. This is "a sim module nothing uses yet", which `CLAUDE.md` allows as a split.
   *Acceptance:*
   - The product of the train's ratios equals `GEAR_RATIO` exactly, asserted in integer arithmetic on the tooth counts, not to a tolerance.
@@ -209,12 +209,13 @@ Planned on 2026-12-20, at the maintainer's request, and split into three tasks t
 
 - [ ] **A 3D model of the movement that the reader can turn, its train driven by the simulation.**
   *Needs:* M10a.
-  *Scope:* three.js is the one runtime dependency this widget is allowed. It is flagged in the PR and gets a decision. The geometry is generated in code from M10a's table: wheels and pinions with real tooth counts, the barrel, the glide wheel and its magnet, the coil, the crystal, the IC, simplified plates and bridges, and the hands over a dial ring. It is not loaded from a modelled asset. Detailed mode drives it, regulated from full wind, opening locked as the loop widget does (decision 29). A speed control offers real time and slow motion. Arbors too fast to follow are drawn blurred, as the 2D widgets draw them, not aliased. Camera presets are buttons (the whole movement, the train, the regulator), and dragging turns the model.
+  *Decided:* three.js is accepted as a lazy chunk of about 149 kB gzipped; parts are drawn in their palette colours, lit softly, not as finished metal; and on touch a horizontal drag spins the model while a vertical swipe scrolls the page, with tilt left to the preset buttons (decision 43).
+  *Scope:* three.js is the one runtime dependency this widget is allowed. It is flagged in the PR, and its version and tree-shaking are recorded in a decision. The geometry is generated in code from M10a's table: wheels and pinions with real tooth counts, the barrel, the glide wheel and its magnet, the coil, the crystal, the IC, simplified plates and bridges, and the hands over a dial ring. It is not loaded from a modelled asset. Detailed mode drives it, regulated from full wind, opening locked as the loop widget does (decision 29). A speed control offers real time and slow motion. Arbors too fast to follow are drawn blurred, as the 2D widgets draw them, not aliased. Camera presets are buttons (the whole movement, the train, the regulator), and dragging turns the model.
   *Acceptance:* the widget done-when above, plus:
   - Nothing from the three.js chunk is requested until the slot nears the viewport. The e2e test checks the network log.
   - Unmount disposes every geometry, material, and texture, and the renderer, and releases the WebGL context. Twenty mounts and unmounts in a row stay within the browser's limit on live contexts.
   - Without WebGL, or after a lost context, the slot shows a still image of the same view and a line saying why. Under reduced motion it shows a still frame and the play button. Dragging still turns the model, because the reader is driving that motion, but nothing turns by itself and nothing coasts after release.
-  - At 380 px with touch, the gesture works as the maintainer decided (question below), and a vertical swipe over the widget still scrolls the page. The e2e test asserts both.
+  - At 380 px with touch, a horizontal drag spins the model and a vertical swipe over the widget scrolls the page (decision 43). The e2e test asserts both.
   - Arrow keys turn the model, and presets are buttons whose names begin with their visible labels (decision 41).
   - Each part's base colour is its palette token, in both schemes. The lighting is chosen so that a part stays recognisably its colour, and an e2e test samples rendered pixels at each part's projected centre against its token, with a tolerance whose comment says why it is that wide.
   - `budget.spec.ts` gains a stop at this widget at both widths, with its neighbours ticking, under 4 ms. The pixel ratio is capped at 2.
