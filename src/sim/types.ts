@@ -7,6 +7,35 @@
  * in N·m), with fractions rising from 0 (let down) to 1 (fully wound).
  * Torque between points is linear, so stored energy has a closed form.
  */
+/** The arbors of the schematic movement (decision 44), in the order the train meets them. */
+export type ArborId = 'barrel' | 'centre' | 'third' | 'seconds' | 'fifth' | 'sixth' | 'glide' | 'minute' | 'hour';
+
+/** One gear on an arbor: a wheel or a pinion, named by its tooth count. */
+export interface GearSide {
+  arbor: ArborId;
+  teeth: number;
+}
+
+/** Two gears that mesh, in one plane of the stack. `layer` counts up from the back plate. */
+export interface MeshSpec {
+  driver: GearSide;
+  driven: GearSide;
+  layer: number;
+}
+
+/**
+ * Where an arbor stands: at the distance of its mesh with `anchor`, along
+ * `bearingRad` from the anchor (counter-clockwise from +x, seen from the dial).
+ * The centre arbor has no anchor and stands at the origin.
+ */
+export interface ArborPlacement {
+  arbor: ArborId;
+  anchor: ArborId | null;
+  bearingRad: number;
+  /** The hand this arbor carries up to the dial, if any. */
+  hand?: 'hour' | 'minute' | 'second';
+}
+
 export type TorqueCurve = readonly (readonly [fractionWound: number, torqueNm: number])[];
 
 /**

@@ -37,3 +37,8 @@ export function wrapAngleRad(angleRad: number): number {
  * figure; 30 days is the convention for turning it into s/day.
  */
 export const DAYS_PER_MONTH = 30;
+
+/** An angle in degrees to radians. */
+export function degToRad(degrees: number): number {
+  return (degrees * TAU) / 360;
+}

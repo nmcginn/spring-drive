@@ -95,6 +95,42 @@ Numerical choices that decide what the numbers mean. They are assumptions in the
 | Lock: speed tolerance | `LOCK_SPEED_TOLERANCE` | 0.001 | – | Assumption | Mean speed over each reference period within 0.1% of 8 rev/s. Tighter than any eye can see in a gliding hand. See D6. |
 | Lock: phase tolerance | `LOCK_PHASE_TOLERANCE_RAD` | 0.062832 | rad | Assumption | A hundredth of a turn, 3.6°. At 8 rev/s that is 1.25 ms of the seconds hand's travel. See D6. |
 
+### The schematic movement's gearing
+
+Nothing in the simulation reads these. They give the 3D view (M10) its going train, and `tests/sim/gearing.test.ts` proves that the teeth reproduce `GEAR_RATIO` exactly. The movement is a schematic, not the 9R's drawings (decision 44): the 9R's tooth counts, module, and layout are not published, so every figure below is an assumption, chosen for clarity and compactness. Only ratios are forced, by the published 8 rev/s and 72 h, the clock's own 60 and 12, and the assumed seven barrel turns (D14).
+
+| Quantity | `params.ts` name | Value | Units | Label | Source or justification |
+|---|---|---|---|---|---|
+| Tooth module, every mesh | `TRAIN_MODULE_M` | 1.5 × 10⁻⁴ | m | Assumption | 0.15 mm, a plausible fine module for a wristwatch train. It sets the sizes below: the barrel's pitch circle is 72 × 0.15 = 10.8 mm across. One module for every mesh keeps the drawn teeth the same size. See D14. |
+| Gear thickness | `GEAR_THICKNESS_M` | 2.0 × 10⁻⁴ | m | Assumption | 0.2 mm, so that a gear is visibly a disc and sits in its plane with room to spare. |
+| Distance between planes | `LAYER_PITCH_M` | 5.0 × 10⁻⁴ | m | Assumption | 0.5 mm: a 0.2 mm gear and 0.3 mm of air. The eight planes of D14 stand 3.5 mm tall. |
+| Movement radius | `MOVEMENT_RADIUS_M` | 1.4 × 10⁻² | m | Assumption | A 28 mm movement: a round figure, in the range of wristwatch calibres. The train must fit inside it, and the test says so. The 9R's own diameter is not claimed. |
+| Meshes | `TRAIN_MESHES` | see table | – | Assumption | Eight meshes: six in the going train, two in the motion work. Their tooth counts are forced as D14 shows, or chosen as it says. |
+| Plan layout | `TRAIN_PLACEMENTS` | see table | – | Assumption | Where each arbor stands. Chosen by a seeded random search for a layout that satisfies `layoutProblems` and keeps the train close to the centre arbor. |
+
+| Mesh | Driver | Teeth | Driven | Teeth | Plane | Centre distance (mm) |
+|---|---|---|---|---|---|---|
+| 1 | barrel | 72 | centre | 7 | 5 | 5.925 |
+| 2 | centre | 60 | third | 10 | 4 | 5.250 |
+| 3 | third | 80 | seconds | 8 | 3 | 6.600 |
+| 4 | seconds | 64 | fifth | 8 | 2 | 5.400 |
+| 5 | fifth | 60 | sixth | 10 | 1 | 5.250 |
+| 6 | sixth | 80 | glide | 8 | 0 | 6.600 |
+| 7 | centre | 10 | minute | 30 | 6 | 3.000 |
+| 8 | minute | 8 | hour | 32 | 7 | 3.000 |
+
+| Arbor | Placed against | Bearing (°) | Carries |
+|---|---|---|---|
+| centre | the origin | – | minute hand |
+| barrel | centre | 45 | |
+| third | centre | 165 | |
+| seconds | third | 285 | seconds hand |
+| fifth | seconds | 75 | |
+| sixth | fifth | 45 | |
+| glide | sixth | 240 | |
+| minute | centre | 255 | |
+| hour | minute | 75 | hour hand |
+
 ### Mainspring torque curve
 
 `MAINSPRING_TORQUE_CURVE`, fraction of full wind to barrel torque. Straight lines join the points, so stored energy is an exact sum of trapezoids.
@@ -382,6 +418,33 @@ They add up to 1.6290 µW; `tests/sim/power-flows.test.ts` checks the balance to
 
 **How the widget shows it.** Time runs at a minute, ten minutes, an hour, or two hours a second (the whole reserve in 37 s at the fastest), and a Skip button jumps six hours. A chart over the published 72 h and six more traces speed, supply, and duty, sampled every five minutes of sim time and on both sides of every event; at that scale the last three hours are a few pixels wide, so the events are marked on it with dashed lines and named with their times beneath it.
 
+### D14. The train's teeth
+
+**What the hands force.** The glide wheel turns 8 times a second. The seconds hand turns once in 60 s, so the glide wheel turns 8 × 60 = **480** times to its one. The minute hand turns once in 3,600 s, 60 turns of the seconds arbor, so the glide wheel turns 480 × 60 = **28,800** times to it. The hour hand turns once in 43,200 s, 12 of the minute hand's, which is 28,800 × 12 = **345,600**.
+
+**What D1 forces.** The barrel turns once for G = 2,073,600 ÷ 7 glide wheel turns (D1). Dividing by the 28,800 for the centre arbor leaves the barrel and the centre arbor with 2,073,600 ÷ (7 × 28,800) = 72 ÷ 7 = **10.286** centre turns per barrel turn. 2,073,600 has no factor of 7: it is 1,440², and 1,440 = 2⁵ × 3² × 5, so the 7 must be the leaf count of the centre pinion: a 72-tooth barrel driving a 7-leaf pinion. The barrel then turns once in 259,200 ÷ 7 = 37,029 s, **10 h 17 min**, and seven turns last 72 h.
+
+**The going train.** Six meshes in all carry the barrel's slow turn up to the glide wheel's, the last five of them the 28,800 from the centre arbor. With a wheel of 60 or 80 on a pinion of 10 or 8 (a ratio of 6 or 10), a wheel of 64 on a pinion of 8 (8):
+
+| Mesh | Driver ÷ driven | Ratio |
+|---|---|---|
+| 1, barrel to centre | 72 ÷ 7 | 10.286 |
+| 2, centre to third | 60 ÷ 10 | 6 |
+| 3, third to seconds | 80 ÷ 8 | 10 |
+| 4, seconds to fifth | 64 ÷ 8 | 8 |
+| 5, fifth to sixth | 60 ÷ 10 | 6 |
+| 6, sixth to glide | 80 ÷ 8 | 10 |
+
+Centre to seconds is 6 × 10 = 60, seconds to glide is 8 × 6 × 10 = 480, and the product of all six is (72 ÷ 7) × 6 × 10 × 8 × 6 × 10 = 72 × 28,800 ÷ 7 = **2,073,600 ÷ 7 = G**, exactly. The test reduces the fraction in integers and compares the numerator and denominator, not a float.
+
+**The motion work.** Two more meshes turn the hour hand once to the centre arbor's twelve: a 10-tooth pinion on the centre arbor driving a 30-tooth minute wheel (3), whose 8-tooth pinion drives a 32-tooth hour wheel (4), 3 × 4 = 12. Both pairs have centre distance 0.15 mm × 40 ÷ 2 = 3 mm, so the hour wheel's centre lands exactly on the centre arbor, as a coaxial hour hand needs. That is a result of the teeth, and the test checks it.
+
+**Meshes and efficiency.** `TRAIN_EFFICIENCY` (D1) assumes "five or six meshes" at about 0.9 each. This train has **six** in the going train, so 0.6 is 0.6^(1/6) = **0.918** a mesh, inside "about 0.9", and 0.9⁶ = 0.53 would be a little low. The efficiency is **not** changed: it would move every prediction. It stays 0.6, and each mesh is read as 0.918. The motion work is outside the barrel's power path: it carries only the hands' load, which the model leaves out.
+
+**Sizes and directions.** A mesh's centre distance is the module times the sum of the teeth, over two: 0.15 mm × (72 + 7) ÷ 2 = 5.925 mm for the first. A gear's outer radius is the module × (teeth + 2) ÷ 2, and its root radius the module × (teeth − 2.5) ÷ 2. Each mesh reverses the sense of turning, so with six meshes the glide wheel turns as the barrel does, the centre arbor the other way, and, with two more, the hour arbor the same way as the centre (the minute hand and hour hand turn together). Each mesh sits in its own plane of the stack, with the barrel mesh nearest the dial, the going train below it in order, and the motion work above; the centre arbor, the seconds arbor, and the hour wheel carry hands to the dial, and the layout test makes sure their shafts clear everything in the planes they pass.
+
+**Phase.** At arbor angle zero, the driver has a tooth on the line of centres and the driven gear a gap there. Since the driven angle is minus the driver's angle times z₁ ÷ z₂, a turn of one pitch by the driver turns the driven gear by one of its own, so tooth stays opposite gap at every angle. The tests check this at random angles.
+
 ## Model predictions
 
 What the parameters above imply, as asserted by the physics tests. When a parameter changes, these change, and the tests say so.
@@ -435,6 +498,7 @@ What the parameters above imply, as asserted by the physics tests. When a parame
 | Tri-synchro widget's run-down from full wind | regulation ends 70 h 39 min, IC browns out 71 h 11 min, wheel stops 73 h 46 min, each within a second of D7 | `tests/widgets/tri-synchro-logic.test.ts` (D13) |
 | Power reserve gauge: full wind, end of regulation, stop | 72.0 h, 1.35 h, 0.27 h | `tests/widgets/tri-synchro-logic.test.ts` (D13) |
 | Hands when the wheel stops, regulated run-down | 71.73 h, 2.04 h behind true time | `tests/widgets/tri-synchro-logic.test.ts` (D13) |
+| Going train's teeth | 72 ÷ 7 × 6 × 10 × 8 × 6 × 10 = 2,073,600 ÷ 7 = `GEAR_RATIO` exactly, in integers; seconds arbor 60 s, centre arbor 3,600 s, hour arbor 12 h at 8 rev/s | `tests/sim/gearing.test.ts` (D14) |
 | Energy balance, detailed mode | within 1 part in 10⁵ | Test 5, `tests/sim/energy.test.ts` |
 
 Lock times are multiples of 0.125 s because lock is judged once per reference period.

@@ -5,8 +5,8 @@
 // disagree. The order follows PLAN.md's derivation order, so each value only
 // depends on the ones above it.
 
-import type { SimParams, TorqueCurve } from './types.ts';
-import { DAYS_PER_MONTH, SECONDS_PER_HOUR, TAU, revSToRadS } from './units.ts';
+import type { ArborPlacement, MeshSpec, SimParams, TorqueCurve } from './types.ts';
+import { DAYS_PER_MONTH, SECONDS_PER_HOUR, TAU, degToRad, revSToRadS } from './units.ts';
 
 // Published anchors -----------------------------------------------------------
 
@@ -65,6 +65,48 @@ export const IC_POWER_W = 25e-9;
 export const IC_BROWNOUT_V = 0.6;
 export const IC_START_V = 1;
 export const CAPACITANCE_F = 1e-7;
+
+// The schematic movement's gearing (M10a, decisions 43 and 44) ------------------
+// Nothing in the simulation reads these: they give the 3D view its going train.
+// `GEAR_RATIO` above is what the simulation uses, and `gearing.ts` proves the
+// teeth below reproduce it exactly.
+
+/** Tooth size shared by every mesh, m. */
+export const TRAIN_MODULE_M = 0.15e-3;
+/** Thickness of every wheel and pinion, m. */
+export const GEAR_THICKNESS_M = 0.2e-3;
+/** Distance between one plane of the stack and the next, m. */
+export const LAYER_PITCH_M = 0.5e-3;
+/** Radius of the circle the whole train must fit inside, m: a 28 mm movement. */
+export const MOVEMENT_RADIUS_M = 14e-3;
+
+/**
+ * The meshes, in the order power flows: six in the going train, then the two
+ * of the motion work. `layer` is the plane of the stack, from the back plate.
+ */
+export const TRAIN_MESHES: readonly MeshSpec[] = [
+  { driver: { arbor: 'barrel', teeth: 72 }, driven: { arbor: 'centre', teeth: 7 }, layer: 5 },
+  { driver: { arbor: 'centre', teeth: 60 }, driven: { arbor: 'third', teeth: 10 }, layer: 4 },
+  { driver: { arbor: 'third', teeth: 80 }, driven: { arbor: 'seconds', teeth: 8 }, layer: 3 },
+  { driver: { arbor: 'seconds', teeth: 64 }, driven: { arbor: 'fifth', teeth: 8 }, layer: 2 },
+  { driver: { arbor: 'fifth', teeth: 60 }, driven: { arbor: 'sixth', teeth: 10 }, layer: 1 },
+  { driver: { arbor: 'sixth', teeth: 80 }, driven: { arbor: 'glide', teeth: 8 }, layer: 0 },
+  { driver: { arbor: 'centre', teeth: 10 }, driven: { arbor: 'minute', teeth: 30 }, layer: 6 },
+  { driver: { arbor: 'minute', teeth: 8 }, driven: { arbor: 'hour', teeth: 32 }, layer: 7 },
+];
+
+/** The plan layout: each arbor's bearing from the one it is placed against, rad. */
+export const TRAIN_PLACEMENTS: readonly ArborPlacement[] = [
+  { arbor: 'centre', anchor: null, bearingRad: 0, hand: 'minute' },
+  { arbor: 'barrel', anchor: 'centre', bearingRad: degToRad(45) },
+  { arbor: 'third', anchor: 'centre', bearingRad: degToRad(165) },
+  { arbor: 'seconds', anchor: 'third', bearingRad: degToRad(285), hand: 'second' },
+  { arbor: 'fifth', anchor: 'seconds', bearingRad: degToRad(75) },
+  { arbor: 'sixth', anchor: 'fifth', bearingRad: degToRad(45) },
+  { arbor: 'glide', anchor: 'sixth', bearingRad: degToRad(240) },
+  { arbor: 'minute', anchor: 'centre', bearingRad: degToRad(255) },
+  { arbor: 'hour', anchor: 'minute', bearingRad: degToRad(75), hand: 'hour' },
+];
 
 // The comparison watch ---------------------------------------------------------
 

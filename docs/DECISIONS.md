@@ -4,7 +4,7 @@ Short records of choices that would otherwise get re-litigated. Add them as they
 
 A physical parameter is not a decision. It goes in `PHYSICS.md`. A decision belongs here when it is about how the model or the site is built: an integrator, a control law's update rate, a dependency, a test strategy.
 
-Decisions 1 to 9 record choices `PLAN.md` and `CLAUDE.md` made before any code existed. Decisions 10 and 11 came with the nightly-loop setup. Decisions 12 to 18 came with M0. Decisions 19 to 22, and an amendment to 6, came with M1. Decisions 23 and 24 came with M2. Decisions 25 and 26 answered the maintainer's open questions after M2. Decisions 27 to 30 came with M3. Decisions 31 and 32 came with M4. Decision 33 came with M5. Decision 34 came with M6. Decision 35, and an amendment to 20, answered the open question M5 raised. Decisions 43 and 44 answered the questions the M10 plan raised.
+Decisions 1 to 9 record choices `PLAN.md` and `CLAUDE.md` made before any code existed. Decisions 10 and 11 came with the nightly-loop setup. Decisions 12 to 18 came with M0. Decisions 19 to 22, and an amendment to 6, came with M1. Decisions 23 and 24 came with M2. Decisions 25 and 26 answered the maintainer's open questions after M2. Decisions 27 to 30 came with M3. Decisions 31 and 32 came with M4. Decision 33 came with M5. Decision 34 came with M6. Decision 35, and an amendment to 20, answered the open question M5 raised. Decisions 43 and 44 answered the questions the M10 plan raised. Decision 45 came with M10a.
 
 ---
 
@@ -372,3 +372,13 @@ The maintainer's answer, on 2026-12-20, to the last of the M10 plan's questions:
 - **The article presents it as a model of how a Spring Drive works.** The PROSE stub beside the slot says so, as the regulator is presented as a model of the principle (decision 6). Tooth counts appear on screen only as the model's.
 - **A replica stays possible later.** The kinematics (M10a) and the widget's controls, tests, and budget (M10b) do not depend on the geometry, which lives in one module. If a properly sourced model of the 9R turns up, it can replace that module without redoing the rest. Real tooth counts, if published, would be a physics change (to `BARREL_TURNS_FULL` and `GEAR_RATIO`), handled as one.
   - *Rejected:* a replica of the 9R. Its dimensions, tooth counts, and wheel positions are not published. It would need a model built from a physical movement or by an artist, which the nightly loop cannot produce or check, and it would invite readers to take assumed tooth counts as the 9R's.
+
+### 45. The schematic gearing: one plane for each mesh, exact ratios, a layout that proves itself
+
+M10a's choices, within decisions 43 and 44.
+
+- **Ratios are exact integers.** `gearing.ts` keeps each arbor's speed as a reduced fraction, so "the train multiplies to `GEAR_RATIO`" is an equality on 2,073,600 ÷ 7, not a tolerance. The 7 is forced to be the centre pinion's leaf count (D14), so the model's 72-tooth barrel and 7-leaf pinion are the one reading of D1 that whole teeth allow.
+- **One plane of the stack for each mesh.** Eight planes, 3.5 mm tall. A real movement shares planes among several meshes, but then a wheel in one plane can be crossed by a shaft in another, and every such crossing needs a clearance check the 3D view does not need to make a train legible. With one pair to a plane, `layoutProblems` can still prove that no two gears overlap and no shaft pierces a gear, and it will keep proving it if M10b or M10c moves a part.
+- **The plan layout was found by a seeded random search**, not by hand: 300,000 draws of bearings in 15° steps, kept if `layoutProblems` was empty and the arbors stood as near the centre as possible. The bearings are in `PHYSICS.md` as assumptions and the search is not kept, because the table is the result and the tests re-check it.
+- **The seconds hand has its own arbor,** not the centre's. The 9R65 has a centre seconds hand, so the model differs from it here, which is within decision 44's schematic. M10b may move the hand's drawing to the centre without touching the train.
+- **The share card was re-rendered, and nothing on it changed.** `src/sim/params.ts` is one of the card's inputs (decision 42), so editing it makes `tools/og/rendered.json`'s digest stale. The re-render was pixel-identical, so only the digest is committed and the PNGs are untouched.

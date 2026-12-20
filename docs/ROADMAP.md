@@ -12,11 +12,11 @@ If a task turns out to be larger than one PR, land the smallest **complete** sli
 
 Update this at the end of every session.
 
-- Current milestone: none. M9 is done. M0 merged as #2, M1 as #5, M2 as #6, M3 as #8, M4 as #9, M5 as #10, M6 as #11, decision 35 as #12, M7 as #13, M7b as #14, M8 as #15, the loop e2e fix as #16, M9a as #17, M9b as #18, M9c as #19, and M9d as #20.
-- Last session: 2026-12-20, planning only, at the maintainer's request. M10 is split into M10a to M10c, with what a scratch spike measured (three.js's weight, WebGL in CI's Chromium, the cost of drawing a frame). The maintainer answered all six of the plan's questions: M10 is wanted, and it is a schematic (decisions 43 and 44). No code, no new parameter.
-- Open PRs waiting on review: none.
+- Current milestone: none. M9 and M10a are done. M0 merged as #2, M1 as #5, M2 as #6, M3 as #8, M4 as #9, M5 as #10, M6 as #11, decision 35 as #12, M7 as #13, M7b as #14, M8 as #15, the loop e2e fix as #16, M9a as #17, M9b as #18, M9c as #19, and M9d as #20. M10a is open for review.
+- Last session: 2026-12-20, M10a: the schematic movement's gearing, as `src/sim/gearing.ts`: eight meshes whose teeth reproduce `GEAR_RATIO` exactly (72 ÷ 7 × 6 × 10 × 8 × 6 × 10), the hands geared exactly, a layout that fits a 28 mm movement, and teeth that interleave. Six new rows and D14 in `PHYSICS.md`; no figure moved.
+- Open PRs waiting on review: M10a (`nightly/2026-12-20-m10a-train-gearing`).
 - For the maintainer, not blocking anything: once the site has its public address, set `SITE_URL` in Cloudflare Pages for Production (README, Deployment). Until then, previews show the card from each deployment's own address, and the page has no canonical URL.
-- Next up: M10a, the train's tooth counts. Every milestone through M9 is done.
+- Next up: M10b, the `movement-3d` widget (it needs M10a, which is open: stack on it one deep, or wait for it to merge).
 
 ## Open questions for the maintainer
 
@@ -188,7 +188,7 @@ Planned on 2026-12-20, at the maintainer's request, and split into three tasks t
 
 ### M10a: The train's tooth counts
 
-- [ ] **Tooth counts and a layout for the going train that reproduce `GEAR_RATIO` exactly, as a pure kinematic module.**
+- [x] **Tooth counts and a layout for the going train that reproduce `GEAR_RATIO` exactly, as a pure kinematic module.**
   *Needs:* M9.
   *Decided:* M10 is wanted, and the model shows the going train, the tri-synchro regulator, and the hands, with no automatic winding, power reserve indicator, or date (decision 43). Tooth counts are needed only for those. The model is a schematic: the layout is chosen for clarity and compactness, not taken from the 9R, and every size is an assumption (decision 44).
   *Scope:* a module in `src/sim` (in `train.ts`, or a new `gearing.ts`) that gives every wheel and pinion its tooth count, its module, its arbor's centre, and its height in the stack. The values go in `params.ts`, each with a `PHYSICS.md` row labelled assumption, and a derivation, D14. It has pure functions for each arbor's angle and speed given the glide wheel's angle, and for the phase at which each pair meshes, so that drawn teeth interleave. Nothing renders yet. This is "a sim module nothing uses yet", which `CLAUDE.md` allows as a split.
@@ -228,6 +228,8 @@ Planned on 2026-12-20, at the maintainer's request, and split into three tasks t
 ## Done
 
 Newest first. One paragraph per task: what landed, the date, and the decisions it added.
+
+- **M10a: The train's tooth counts** (2026-12-20). `src/sim/gearing.ts` gives the schematic movement its gearing, as pure kinematics nothing renders yet: eight meshes (six in the going train, two in the motion work), each with its teeth and its plane of the stack, and a plan layout of nine arbors. The teeth are forced where the clock forces them: 72 ÷ 7 for the barrel to the centre pinion, then 6, 10, 8, 6, 10, whose product is exactly `GEAR_RATIO` = 2,073,600 ÷ 7, compared as reduced integers. At 8 rev/s the seconds arbor turns in 60 s, the centre arbor in 3,600 s, the hour arbor in 12 h, and the hour wheel lands on the centre arbor by the arithmetic of the teeth. `layoutProblems` checks that the train fits a 28 mm movement, that no two gears in a plane overlap, and that no hand's shaft pierces a gear; `meshGeometry` gives each side of a mesh the phase that makes teeth meet gaps, tested at random angles. D14 reconciles six meshes with `TRAIN_EFFICIENCY` (0.918 a mesh) without changing it. Six assumptions, one derivation; every scenario's CSV is byte-identical. No decision added.
 
 - **M9d: Sharing metadata** (2026-10-02). A shared link now shows the article's title, its description, and a card: the title and description set in Jost beside a watch dial, with the glide wheel's magnet under its coil, drawn by the widgets' own drawing functions in the light palette (`public/og-image.png`, 1,200 × 630). The tags (`og:*`, `twitter:card`, a canonical link) are written by hand in `index.html`, and tests hold the Open Graph title and description equal to the page's own. The build makes their URLs absolute (`tools/head.ts`): the image from `SITE_URL`, or failing it Cloudflare's `CF_PAGES_URL`, so previews already unfurl; the page's own URL only from `SITE_URL`, and without it those tags are left out, so a preview never claims to be the article. M0's empty `data:` favicon is replaced by the glide wheel's magnet: an SVG in the palette's colours for either scheme, `favicon.ico` at 16, 32, and 48 px, and a 180 px home-screen icon. `npm run og-image` (`tools/og/`) draws the images in Chromium; they are committed, and a test fails, saying to re-render, when anything they are drawn from changes. `tests/e2e/sharing.spec.ts` checks the served files and the favicon's colours in both schemes, and `tests/tools/build.test.ts` runs a real build with `SITE_URL` set. With this, M9 is done. Decision 42.
 
