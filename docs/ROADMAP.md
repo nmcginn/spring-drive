@@ -12,17 +12,24 @@ If a task turns out to be larger than one PR, land the smallest **complete** sli
 
 Update this at the end of every session.
 
-- Current milestone: M9d (sharing metadata), in review. With it, M9 is done. M0 merged as #2, M1 as #5, M2 as #6, M3 as #8, M4 as #9, M5 as #10, M6 as #11, decision 35 as #12, M7 as #13, M7b as #14, M8 as #15, the loop e2e fix as #16, M9a as #17, M9b as #18, and M9c as #19.
-- Last session: 2026-10-02, M9d: Open Graph and X tags, a share card drawn from the palette and the widgets' own drawing code, the glide wheel's magnet as the favicon (SVG, ICO, and a home-screen icon), and the build making the sharing URLs absolute from `SITE_URL` or Cloudflare's `CF_PAGES_URL`. Decision 42. No new parameter.
-- Open PRs waiting on review: M9d.
+- Current milestone: none. M9 is done. M0 merged as #2, M1 as #5, M2 as #6, M3 as #8, M4 as #9, M5 as #10, M6 as #11, decision 35 as #12, M7 as #13, M7b as #14, M8 as #15, the loop e2e fix as #16, M9a as #17, M9b as #18, M9c as #19, and M9d as #20.
+- Last session: 2026-12-20, planning only, at the maintainer's request. M10 is split into M10a to M10c, with what a scratch spike measured (three.js's weight, WebGL in CI's Chromium, the cost of drawing a frame) and six questions for the maintainer. No code, no new parameter.
+- Open PRs waiting on review: none.
 - For the maintainer, not blocking anything: once the site has its public address, set `SITE_URL` in Cloudflare Pages for Production (README, Deployment). Until then, previews show the card from each deployment's own address, and the page has no canonical URL.
-- Next up: nothing the loop may start. Every milestone through M9 is done or in review. M10 waits on the maintainer saying it is wanted; until then, a night is best spent on review feedback, or on an idea below if the maintainer schedules one.
+- Next up: nothing the loop may start. Every milestone through M9 is done. M10a waits on the six M10 questions below. Until they are answered, a night is best spent on review feedback, or on an idea below if the maintainer schedules one.
 
 ## Open questions for the maintainer
 
 Questions the nightly loop could not answer without guessing at physics, architecture, or the article's structure. Each one names the task it blocks. When the maintainer answers, record the answer in `docs/DECISIONS.md`, add a *Decided* note to the task pointing at it, and delete the question here.
 
-- (none open.)
+These six block **M10a**, and through it M10b and M10c. Each has a recommendation, but the choice is the maintainer's.
+
+1. **Is M10 wanted?** `PLAN.md` lists it as optional, to be built only if time allows. The plan above assumes yes.
+2. **Schematic or replica?** (a) A schematic: a believable movement generated in code, its layout loosely after Seiko's published cutaway and exploded imagery, its tooth counts and dimensions assumptions, and the article calling it a model. (b) A replica of the real 9R. That needs dimensions and a layout nobody publishes, or a modelled asset from the maintainer or an artist, which the nightly loop cannot produce or check. *Recommended: (a).*
+3. **Which parts?** The going train, the tri-synchro regulator (glide wheel, coil, IC, crystal), and the hands, or also the automatic winding (the 9R65's Magic Lever and oscillating weight), the power reserve indicator, and the date? Automatic winding has nothing to do with timekeeping and would double the part count. It would also bring a second "rotor" into an article whose code already calls the glide wheel the rotor. *Recommended: going train, regulator, and hands only.*
+4. **What does it look like?** (a) Every part in its palette colour, lit softly, as a diagram: the same colours as the prose and the 2D widgets (decision 40). (b) Finished metal (brass, rhodium, blued screws), which looks more like a watch but breaks the colour link to the prose. (c) Metal, with a part taking its colour when its name is focused or hovered. *Recommended: (a).*
+5. **How does touch turn it?** (a) A one-finger drag turns the model in any direction. The widget then takes over scrolling wherever the finger lands on it, which at 380 px is most of the screen. (b) A horizontal drag spins the model about its axis, a vertical swipe scrolls the page as normal, and tilting is left to the preset buttons. (c) Two fingers turn the model and one finger scrolls. *Recommended: (b).*
+6. **Is a 149 kB (gzipped) lazy chunk acceptable?** It is about four times all of the page's JavaScript today. Readers who never reach section 7 never fetch it. *Recommended: yes, as `PLAN.md` already allows.*
 
 ---
 
@@ -176,9 +183,50 @@ Split along its four items, as its acceptance asked, because they touch differen
 
 ## M10 (optional): `movement-3d`
 
-- [ ] **Draggable 3D view of the movement.**
-  *Needs:* M9, and the maintainer saying it is wanted. Do not start this on the loop's own initiative.
-  *Acceptance:* the widget done-when above. three.js is the one runtime dependency this widget is allowed, and it loads only when the widget's slot comes near the viewport.
+Planned on 2026-12-20, at the maintainer's request, and split into three tasks the way M9 was, along surfaces: a kinematic sim module, the widget, and an exploded view. None of them may start until the maintainer has answered the M10 questions under **Open questions**, because the answers decide what is modelled and how it looks.
+
+**What a scratch spike on the build container measured** (nothing was added to the repository):
+
+- **Weight.** three.js r187, tree-shaken to the WebGL renderer, two lights, extruded and cylinder geometry, and `OrbitControls`, minifies to 594 kB, or **149 kB gzipped**. All of the page's JavaScript today is about 35 kB gzipped, so three.js would be four times the rest of the site. It must be its own chunk, fetched only as its slot nears the viewport, which `src/widgets/registry.ts` already does for every widget. A reader who never scrolls to section 7 never downloads it.
+- **CI can render it.** Headless Chromium here gives WebGL 2 through SwiftShader (ANGLE on Vulkan, in software), so Playwright can mount, drag, and screenshot the widget, and decision 39's budget test can measure it. Ten extruded gears (9,104 triangles in ten draw calls, at a 2× pixel ratio) took **0.1 ms median and 0.4 ms at the 95th percentile** of main-thread time a frame to submit. On a real machine the GPU does the rasterising off the main thread, and decision 39's trace measurement already leaves rasterising out.
+- **One snag.** Reading pixels back for a screenshot makes Chromium log `GPU stall due to ReadPixels` to the console. The e2e check for console errors must allow that message by its exact text, not by ignoring warnings in general.
+
+**The hard part is not three.js.** The 9R's layout, its tooth counts, and its dimensions are not published, and its gear ratio here is derived from an assumption (`BARREL_TURNS_FULL`, D1). So the 3D view is a model of the mechanism, in the same sense the regulator is (decision 6), and the article must say so. What can be made exact is the gearing. The derived ratio is G = 8 × 259,200 ÷ 7 = 2,073,600/7 exactly. The hands fix two parts of the train: 480 turns of the glide wheel to one of the seconds wheel, and 60 of the seconds wheel to one of the centre (minutes) wheel. That leaves 72/7 between the barrel and the centre wheel. 2,073,600 has no factor of 7, so the 7 must be the leaf count of the centre pinion, for example a 72-tooth barrel driving a 7-leaf pinion (or 144 driving 14). The barrel then turns once every 10 h 17 min. Integer tooth counts can reproduce `GEAR_RATIO` exactly, and no number in `PHYSICS.md` has to move.
+
+### M10a: The train's tooth counts
+
+- [ ] **Tooth counts and a layout for the going train that reproduce `GEAR_RATIO` exactly, as a pure kinematic module.**
+  *Needs:* M9, and answers to the M10 questions.
+  *Scope:* a module in `src/sim` (in `train.ts`, or a new `gearing.ts`) that gives every wheel and pinion its tooth count, its module, its arbor's centre, and its height in the stack. The values go in `params.ts`, each with a `PHYSICS.md` row labelled assumption, and a derivation, D14. It has pure functions for each arbor's angle and speed given the glide wheel's angle, and for the phase at which each pair meshes, so that drawn teeth interleave. Nothing renders yet. This is "a sim module nothing uses yet", which `CLAUDE.md` allows as a split.
+  *Acceptance:*
+  - The product of the train's ratios equals `GEAR_RATIO` exactly, asserted in integer arithmetic on the tooth counts, not to a tolerance.
+  - The hands are geared exactly: at 8 rev/s the seconds arbor turns once in 60 s and the centre arbor once in 3,600 s, and the motion work turns the hour hand once in 12 h.
+  - Each meshing pair's centre distance is its module × (z₁ + z₂) ÷ 2. No two wheels in the same plane overlap, which is tested.
+  - The number of meshes is reconciled with `TRAIN_EFFICIENCY`'s "five or six meshes" (D1). If they differ, D14 says so. It does not change the efficiency, which would move every prediction.
+  - No figure in **Model predictions** moves, and every scenario's CSV is byte-identical.
+
+### M10b: The `movement-3d` widget
+
+- [ ] **A 3D model of the movement that the reader can turn, its train driven by the simulation.**
+  *Needs:* M10a.
+  *Scope:* three.js is the one runtime dependency this widget is allowed. It is flagged in the PR and gets a decision. The geometry is generated in code from M10a's table: wheels and pinions with real tooth counts, the barrel, the glide wheel and its magnet, the coil, the crystal, the IC, simplified plates and bridges, and the hands over a dial ring. It is not loaded from a modelled asset. Detailed mode drives it, regulated from full wind, opening locked as the loop widget does (decision 29). A speed control offers real time and slow motion. Arbors too fast to follow are drawn blurred, as the 2D widgets draw them, not aliased. Camera presets are buttons (the whole movement, the train, the regulator), and dragging turns the model.
+  *Acceptance:* the widget done-when above, plus:
+  - Nothing from the three.js chunk is requested until the slot nears the viewport. The e2e test checks the network log.
+  - Unmount disposes every geometry, material, and texture, and the renderer, and releases the WebGL context. Twenty mounts and unmounts in a row stay within the browser's limit on live contexts.
+  - Without WebGL, or after a lost context, the slot shows a still image of the same view and a line saying why. Under reduced motion it shows a still frame and the play button. Dragging still turns the model, because the reader is driving that motion, but nothing turns by itself and nothing coasts after release.
+  - At 380 px with touch, the gesture works as the maintainer decided (question below), and a vertical swipe over the widget still scrolls the page. The e2e test asserts both.
+  - Arrow keys turn the model, and presets are buttons whose names begin with their visible labels (decision 41).
+  - Each part's base colour is its palette token, in both schemes. The lighting is chosen so that a part stays recognisably its colour, and an e2e test samples rendered pixels at each part's projected centre against its token, with a tolerance whose comment says why it is that wide.
+  - `budget.spec.ts` gains a stop at this widget at both widths, with its neighbours ticking, under 4 ms. The pixel ratio is capped at 2.
+  - Pure functions with Vitest tests cover arbor angles to transforms, pointer and key input to camera orbit, preset to camera pose, and readout formatting with units.
+  - The slot sits in section 7, with a PROSE stub saying the article must present this as a model of the mechanism and not the 9R's drawings, and with part names wrapped in `span.part`.
+
+### M10c: The exploded view
+
+- [ ] **A slider that separates the movement along its axis, so that hidden parts can be seen.**
+  *Needs:* M10b.
+  *Scope:* plates, bridges, and wheels move apart along the axis in their stacking order, with a label on each part in its palette colour. This is a new reader action on the M10b widget, not M10b's unfinished half: M10b stands complete without it.
+  *Acceptance:* the widget done-when for the new control. Explosion offsets are a pure function of the slider and are tested so that no two parts intersect at any position. Labels never overlap, using the approach of `placeLabels` (`widgets/shared/labels.ts`). The budget stop is rerun fully exploded.
 
 ---
 
