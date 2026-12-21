@@ -39,12 +39,22 @@ const SIM_TIMER_MESSAGE = 'src/sim is pure: time is an argument, never a timer (
 const SIM_RANDOM_MESSAGE = 'src/sim uses a seeded RNG only, so runs are reproducible (decision 2, test 8).';
 const SIM_TIMERS = ['setTimeout', 'setInterval', 'setImmediate', 'queueMicrotask', 'requestIdleCallback'];
 
+// three.js is 148 kB gzipped, four times the rest of the page, and it must stay
+// in the movement widget's own chunk (decisions 7 and 46). One module imports
+// it, so nothing else can pull it into the main bundle or another widget.
+const THREE_MESSAGE =
+  'three.js is imported only by src/widgets/movement-3d/scene.ts, so it stays in that widget’s lazy chunk (decision 46).';
+const THREE_PATHS = [{ name: 'three', message: THREE_MESSAGE }];
+const THREE_PATTERNS = [{ regex: '^three/', message: THREE_MESSAGE }];
+
 /** The simulation: no DOM, no timers, no unseeded randomness, no upward imports. */
 const simRules = {
   'no-restricted-imports': [
     'error',
     {
+      paths: THREE_PATHS,
       patterns: [
+        ...THREE_PATTERNS,
         {
           regex: '(^|/)(runtime|widgets)(/|$)',
           message: 'src/sim must not import from runtime or widgets. The dependency points the other way.',
@@ -140,6 +150,11 @@ export default tseslint.config(
     files: ['src/**/*.ts'],
     ignores: ['src/runtime/palette.ts'],
     rules: { 'no-restricted-syntax': ['error', ...COLOUR_LITERALS] },
+  },
+  {
+    files: ['src/**/*.ts'],
+    ignores: ['src/widgets/movement-3d/scene.ts', 'src/sim/**'],
+    rules: { 'no-restricted-imports': ['error', { paths: THREE_PATHS, patterns: THREE_PATTERNS }] },
   },
   {
     files: ['src/widgets/**/*.ts'],

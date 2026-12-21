@@ -29,8 +29,17 @@ export interface MainThreadCost {
  * Canvas rasterisation. In a browser with no GPU, as in CI, a 2D canvas is
  * drawn in software on the main thread when its frame is produced; with a
  * GPU, as on a reader's laptop, the same work is replayed in the GPU process.
+ * The name carries the provider's class, which differs between Chromium
+ * revisions (`CanvasResourceProvider…`, `Canvas2DResourceProvider…`).
+ *
+ * A WebGL canvas is the same story one step on (decision 46): without GPU
+ * compositing the page's main thread reads the finished frame back
+ * (`GLES2::ReadPixels`) so the software compositor can draw it, and waits
+ * there while a software GL (SwiftShader, on the GPU thread) draws it. With
+ * GPU compositing the frame is composited where it was drawn and nothing is
+ * read back. The widget's own submission of the frame is in its tick time.
  */
-const CANVAS_RASTER = /^CanvasResourceProvider.*::ProduceCanvasResource$/;
+const CANVAS_RASTER = /^(?:Canvas(?:2D)?ResourceProvider\w*::ProduceCanvasResource|GLES2::ReadPixels)$/;
 
 /** Total length of a set of intervals, counting overlaps once, µs. */
 export function unionUs(intervals: readonly [number, number][]): number {

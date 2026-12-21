@@ -50,6 +50,9 @@ describe('architectural lint rules', () => {
       'widget-parts-destructured.ts',
       'widget-hex-colour.ts',
       'colours-parts-allowed.ts',
+      'widget-imports-three.ts',
+      'sim-imports-three.ts',
+      'movement-scene-imports-three.ts',
     ]) {
       expect(names).toContain(required);
     }

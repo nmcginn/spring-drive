@@ -24,7 +24,7 @@ export function enteredBackwards(slot: Node, from: EventTarget | null): boolean 
 
 /** The controls in `root` a keyboard can reach, in Tab order: those not hidden or disabled. */
 export function keyboardControls(root: ParentNode): HTMLElement[] {
-  return [...root.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href]')].filter(
+  return [...root.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], canvas[tabindex]')].filter(
     (el) => !el.closest('[hidden]') && !(el as HTMLButtonElement).disabled && el.tabIndex >= 0,
   );
 }

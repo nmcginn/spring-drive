@@ -108,6 +108,47 @@ export const TRAIN_PLACEMENTS: readonly ArborPlacement[] = [
   { arbor: 'hour', anchor: 'minute', bearingRad: degToRad(75), hand: 'hour' },
 ];
 
+// The schematic movement's parts around the train (M10b, decision 44) -----------
+// Sizes and places for the 3D view's plates, regulator, and hands. All are
+// drawing choices: nothing in the simulation reads them, and none is the 9R's.
+// They live here, with PHYSICS.md rows, so that every size on screen traces to
+// a row (decision 44) and a test can check that the parts fit together.
+
+/** Radius of the back plate and dial ring: the movement's, and a 1 mm rim, m. */
+export const PLATE_RADIUS_M = 15e-3;
+/** Thickness of the back plate, m. */
+export const PLATE_THICKNESS_M = 0.4e-3;
+/** Width of the plate's rim and straps, m. */
+export const PLATE_STRAP_WIDTH_M = 1.2e-3;
+/** How many planes below the train's lowest (plane 0) the back plate stands. */
+export const PLATE_DEPTH_LAYERS = 1;
+/** Air between the back plate's underside and the tops of the regulator's magnet, coil, IC, and crystal, which hang behind it, m. */
+export const REGULATOR_GAP_M = 0.2e-3;
+/** The glide wheel's two-pole magnet: radius and thickness, m. */
+export const MAGNET_RADIUS_M = 3.5e-3;
+export const MAGNET_THICKNESS_M = 0.6e-3;
+/** The coil: radius and height, m, and where its axis stands from the glide wheel's, m, at which bearing, rad. */
+export const COIL_RADIUS_M = 2.2e-3;
+export const COIL_HEIGHT_M = 0.8e-3;
+export const COIL_DISTANCE_M = 6.2e-3;
+export const COIL_BEARING_RAD = degToRad(315);
+/** The IC, a square chip: side and thickness, m, and its centre in the plan, m. */
+export const IC_SIDE_M = 3e-3;
+export const IC_THICKNESS_M = 0.5e-3;
+export const IC_CENTRE_M: readonly [number, number] = [8e-3, -8e-3];
+/** The quartz crystal, a can lying in the plane: length and diameter, m, and its centre in the plan, m. */
+export const CRYSTAL_LENGTH_M = 4e-3;
+export const CRYSTAL_DIAMETER_M = 1.5e-3;
+export const CRYSTAL_CENTRE_M: readonly [number, number] = [10e-3, -1.5e-3];
+/** The dial ring's width, m, drawn at the plane above the train's highest. */
+export const DIAL_RING_WIDTH_M = 1.5e-3;
+/** The hands: their width, m, the gap between one hand's height and the next, m, and their lengths, m. */
+export const HAND_WIDTH_M = 0.8e-3;
+export const HAND_RISE_M = 0.6e-3;
+export const HOUR_HAND_LENGTH_M = 6e-3;
+export const MINUTE_HAND_LENGTH_M = 10e-3;
+export const SECONDS_HAND_LENGTH_M = 8e-3;
+
 // The comparison watch ---------------------------------------------------------
 
 /**

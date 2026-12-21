@@ -76,6 +76,34 @@ describe('mainThreadCost', () => {
     expect(mainThreadCost(events).canvasRasterMs).toBe(1.5);
   });
 
+  it('counts every Chromium revision’s name for 2D canvas rasterising, and a WebGL canvas’s read-back, as canvas work', () => {
+    // Each name alone, in a frame of its own: 2 ms of a 4 ms task.
+    for (const name of [
+      'CanvasResourceProviderSharedImage::ProduceCanvasResource',
+      'Canvas2DResourceProvider::ProduceCanvasResource',
+      'GLES2::ReadPixels',
+    ]) {
+      const one: TraceEvent[] = [
+        meta(MAIN, 'CrRendererMain'),
+        frameFired(MAIN, 0),
+        task(MAIN, 'RunTask', 0, 4000),
+        task(MAIN, name, 1000, 2000),
+      ];
+      expect(mainThreadCost(one).canvasRasterMs, name).toBe(2);
+    }
+  });
+
+  it('does not count other GL calls, or a 2D canvas’s other work, as canvas work', () => {
+    const one: TraceEvent[] = [
+      meta(MAIN, 'CrRendererMain'),
+      frameFired(MAIN, 0),
+      task(MAIN, 'RunTask', 0, 4000),
+      task(MAIN, 'GLES2::DrawElements', 500, 1000),
+      task(MAIN, 'Canvas2DResourceProvider::Flush', 2000, 1000),
+    ];
+    expect(mainThreadCost(one).canvasRasterMs).toBe(0);
+  });
+
   it('reads nothing, rather than dividing by zero, from a trace with no frames', () => {
     expect(mainThreadCost([meta(MAIN, 'CrRendererMain'), task(MAIN, 'RunTask', 0, 1000)])).toEqual({
       frames: 0,

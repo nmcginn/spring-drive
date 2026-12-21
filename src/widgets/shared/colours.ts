@@ -13,6 +13,12 @@
 import type { PartId, Theme } from '../../runtime/palette.ts';
 
 export const ROLES = {
+  /**
+   * The going train: its wheels, pinions, and arbors. Only the 3D movement
+   * draws it (decision 46). Friction, which belongs to no one part, stays
+   * neutral, so this colour still means the train and nothing else.
+   */
+  train: 'train',
   /** The glide wheel itself: its rim, its magnet, its arbor, and its name. */
   glideWheel: 'rotor',
   /** The glide wheel's speed, as a trace, a bar, or a readout. */

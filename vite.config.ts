@@ -37,5 +37,10 @@ export default defineConfig({
     // files would otherwise become data: URIs, which bloats the CSS for
     // every reader.
     assetsInlineLimit: 0,
+    // The one chunk past Vite's default 500 kB warning is the 3D movement's,
+    // which is three.js: 148 kB gzipped, fetched only as its slot nears the
+    // viewport (decision 46). The limit sits just above it, so a second
+    // chunk that grows past 500 kB still warns.
+    chunkSizeWarningLimit: 600,
   },
 });
