@@ -11,12 +11,14 @@
 // the viewport, so the library is fetched then and not before.
 
 import { createHiDpiCanvas, type HiDpiCanvas } from '../../runtime/canvas.ts';
-import { createButton, createMotionButton, createToggle } from '../../runtime/controls.ts';
+import { createButton, createMotionButton, createSlider, createToggle } from '../../runtime/controls.ts';
 import { onSchemeChange, theme } from '../../runtime/palette.ts';
 import { getScheduler, type Handle, type Scheduler, type WidgetStatus } from '../../runtime/scheduler.ts';
 import { DEFAULT_PARAMS } from '../../sim/params.ts';
 import type { ArborId, SimParams } from '../../sim/types.ts';
 import { rolePart } from '../shared/colours.ts';
+import { EXPLOSION_MAX } from './explode.ts';
+import { createPartLabels, type PartLabels } from './part-labels.ts';
 import { drawPlan } from './plan.ts';
 import { createScene, type MovementScene } from './scene.ts';
 import {
@@ -27,6 +29,8 @@ import {
   arborAngles,
   arborSweeps,
   dragPose,
+  explodedPose,
+  explosionText,
   heightForWidth,
   initialMovementState,
   isBlurred,
@@ -67,6 +71,7 @@ export function mount(el: HTMLElement, opts: Options = {}): () => void {
   let state: MovementState = initialMovementState(params);
   let playback: PlaybackId = 'real';
   let preset: PresetId | null = 'whole';
+  let explosion = 0;
   let status: WidgetStatus | undefined;
   let handle: Handle | undefined;
   let ticks = 0;
@@ -98,9 +103,10 @@ export function mount(el: HTMLElement, opts: Options = {}): () => void {
   }
   prepare(canvas);
   view.append(canvas, note);
+  let partLabels: PartLabels | undefined = scene ? createPartLabels(view) : undefined;
 
   let size = measure();
-  let pose: Pose = presetPose('whole', size.aspect);
+  let pose: Pose = presetPose('whole', size.aspect, explosion);
   let goal: Pose = pose;
 
   /** The canvas that is on screen, set up as the widget's one turnable, focusable view. */
@@ -141,14 +147,26 @@ export function mount(el: HTMLElement, opts: Options = {}): () => void {
       refresh();
     },
   });
+  const pull = createSlider({
+    label: 'Pull apart',
+    ariaLabel: 'Pull apart: separate the movement along its axis, to see the parts that hide each other',
+    min: 0,
+    max: EXPLOSION_MAX,
+    step: 0.01,
+    initial: 0,
+    valueText: (v) => `gap between planes ${explosionText(v)}`,
+    onInput: pulled,
+  });
+  // A plan has no depth to pull apart.
+  if (!scene) pull.element.style.display = 'none';
   controls.prepend(motionButton.element);
-  controls.append(slow.element);
+  controls.append(slow.element, pull.element);
   syncPresetButtons();
 
   // ---- Readouts ----
   const readoutList = document.createElement('dl');
   readoutList.className = 'readouts';
-  const valueCells = readouts(state, pose, playback).map(({ label, role }) => {
+  const valueCells = readouts(state, pose, playback, explosion).map(({ label, role }) => {
     const dt = document.createElement('dt');
     dt.textContent = label;
     if (role) {
@@ -176,7 +194,7 @@ export function mount(el: HTMLElement, opts: Options = {}): () => void {
     canvas.style.height = `${size.height}px`;
     scene.setSize(size.width, size.height, window.devicePixelRatio);
     if (preset && pose === goal) {
-      goal = pose = presetPose(preset, size.aspect);
+      goal = pose = presetPose(preset, size.aspect, explosion);
     }
     scene.setPose(pose);
     scene.setTheme(theme());
@@ -206,6 +224,11 @@ export function mount(el: HTMLElement, opts: Options = {}): () => void {
     stopContextWatch = undefined;
     scene.dispose();
     scene = undefined;
+    partLabels?.destroy();
+    partLabels = undefined;
+    // The plan has no depth to pull apart.
+    pull.element.style.display = 'none';
+    explosion = 0;
     canvas.remove();
     canvas = useFallback(why);
     prepare(canvas);
@@ -225,8 +248,13 @@ export function mount(el: HTMLElement, opts: Options = {}): () => void {
       }
       scene.setAngles(angles, blurred);
       scene.setPose(pose);
+      if (explosion !== sceneExplosion) {
+        scene.setExplosion(explosion);
+        sceneExplosion = explosion;
+      }
       scene.render();
       publishProbes();
+      placeLabels();
     } else if (plain) {
       const ctx = plain.context;
       const s = plain.size();
@@ -236,10 +264,23 @@ export function mount(el: HTMLElement, opts: Options = {}): () => void {
       }
     }
     root.dataset.ticks = String(ticks);
-    readouts(state, pose, playback).forEach(({ value }, i) => {
+    readouts(state, pose, playback, explosion).forEach(({ value }, i) => {
       const cell = valueCells[i];
       if (cell && cell.textContent !== value) cell.textContent = value;
     });
+  }
+
+  let sceneExplosion = 0;
+  /** Write each part's name where the part is, while the movement is pulled apart. */
+  function placeLabels(): void {
+    if (!scene || !partLabels) return;
+    if (explosion <= 0) {
+      partLabels.hide();
+      return;
+    }
+    const key = `${explosion}|${pose.azimuthRad}|${pose.elevationRad}|${pose.distanceM}|${pose.targetM.join(',')}|${size.width}x${size.height}`;
+    const s = scene;
+    partLabels.update(key, size, (part) => s.project(part.anchorM, part.topTier));
   }
 
   /** Where each part's probe point falls on the canvas, for the e2e test that samples pixels there. */
@@ -248,6 +289,16 @@ export function mount(el: HTMLElement, opts: Options = {}): () => void {
     if (!scene || lastProbePose === pose) return;
     lastProbePose = pose;
     root.dataset.probes = JSON.stringify({ dial: scene.probes('dial'), back: scene.probes('back') });
+  }
+
+  function pulled(value: number): void {
+    const before = explosion;
+    explosion = value;
+    if (preset) goal = presetPose(preset, size.aspect, explosion);
+    else goal = pose = explodedPose(pose, before, explosion);
+    // A reader's hand is on the slider: the camera follows at once, and gliding is for the presets.
+    pose = goal;
+    refresh();
   }
 
   function refresh(): void {
@@ -262,7 +313,7 @@ export function mount(el: HTMLElement, opts: Options = {}): () => void {
 
   function choose(id: PresetId): void {
     preset = id;
-    goal = presetPose(id, size.aspect);
+    goal = presetPose(id, size.aspect, explosion);
     syncPresetButtons();
     // The camera glides there while the widget ticks. Paused, offscreen, or under
     // reduced motion nothing may move by itself, so it goes straight there.
@@ -348,6 +399,7 @@ export function mount(el: HTMLElement, opts: Options = {}): () => void {
     stopSchemeWatch();
     observer?.disconnect();
     stopContextWatch?.();
+    partLabels?.destroy();
     scene?.dispose();
     scene = undefined;
     plain?.destroy();

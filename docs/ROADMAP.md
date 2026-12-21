@@ -12,11 +12,11 @@ If a task turns out to be larger than one PR, land the smallest **complete** sli
 
 Update this at the end of every session.
 
-- Current milestone: none. M9, M10a, and M10b are done. M0 merged as #2, M1 as #5, M2 as #6, M3 as #8, M4 as #9, M5 as #10, M6 as #11, decision 35 as #12, M7 as #13, M7b as #14, M8 as #15, the loop e2e fix as #16, M9a as #17, M9b as #18, M9c as #19, and M9d as #20, and M10a as #28. M10b is open for review.
-- Last session: 2026-12-21, M10b: the `movement-3d` widget. A three.js model of the going train, the regulator behind a skeleton plate, and the hands over a dial ring, turned by the regulated simulation's glide wheel through M10a's exact gearing, with real-time and 1/64 slow motion, three camera presets, drag and arrow keys to turn it, a plan view where WebGL is missing or lost, and its part colours checked in rendered pixels. `three` 0.187.0 is the one new runtime dependency, in a lazy 148 kB gzipped chunk (decision 46). Twenty-three new `params.ts` constants with `PHYSICS.md` rows, all assumptions; no figure in **Model predictions** moved.
-- Open PRs waiting on review: M10b (`nightly/2026-12-21-m10b-movement-3d`).
+- Current milestone: none. M9 and all of M10 (a, b, and c) are done. M0 merged as #2, M1 as #5, M2 as #6, M3 as #8, M4 as #9, M5 as #10, M6 as #11, decision 35 as #12, M7 as #13, M7b as #14, M8 as #15, the loop e2e fix as #16, M9a as #17, M9b as #18, M9c as #19, and M9d as #20, M10a as #28, and M10b as #29. M10c is open for review.
+- Last session: 2026-12-20, M10c: the exploded view. A "Pull apart" slider on the `movement-3d` widget separates the movement along its axis, from 0 to 2.0 mm between planes: the regulator, the back plate, the train's eight planes, the dial ring, and the three hands each move as a tier, and every arbor's shaft stretches between its tiers. Seventeen parts are named in their part colours (the plate and ring in none), in two columns with leader lines, stacked so that none overlaps another. The camera stands back as the movement grows. A test proves no part passes through another at any slider position. No `params.ts` constant or `PHYSICS.md` figure changed (decision 47).
+- Open PRs waiting on review: M10c (`nightly/2026-12-20-m10c-exploded-view`).
 - For the maintainer, not blocking anything: once the site has its public address, set `SITE_URL` in Cloudflare Pages for Production (README, Deployment). Until then, previews show the card from each deployment's own address, and the page has no canonical URL.
-- Next up: M10c, the exploded view (it needs M10b, which is open: stack on it one deep, or wait for it to merge).
+- Next up: nothing is scheduled. Every milestone in `PLAN.md` is built; the maintainer chooses from **Ideas, not yet scheduled**, or adds a task.
 
 ## Open questions for the maintainer
 
@@ -218,7 +218,7 @@ Planned on 2026-12-20, at the maintainer's request, and split into three tasks t
 
 ### M10c: The exploded view
 
-- [ ] **A slider that separates the movement along its axis, so that hidden parts can be seen.**
+- [x] **A slider that separates the movement along its axis, so that hidden parts can be seen.**
   *Needs:* M10b.
   *Scope:* plates, bridges, and wheels move apart along the axis in their stacking order, with a label on each part in its palette colour. This is a new reader action on the M10b widget, not M10b's unfinished half: M10b stands complete without it.
   *Acceptance:* the widget done-when for the new control. Explosion offsets are a pure function of the slider and are tested so that no two parts intersect at any position. Labels never overlap, using the approach of `placeLabels` (`widgets/shared/labels.ts`). The budget stop is rerun fully exploded.
@@ -228,6 +228,8 @@ Planned on 2026-12-20, at the maintainer's request, and split into three tasks t
 ## Done
 
 Newest first. One paragraph per task: what landed, the date, and the decisions it added.
+
+- **M10c: The exploded view** (2026-12-20). A "Pull apart" slider on the 3D movement, from 0 to 2.0 mm between planes. The movement is a stack of fourteen tiers (the regulator, the back plate, the train's eight planes, the dial ring, and three hands); a tier moves by its rank times the gap, from the middle of the stack, so parts only ever move further apart, and each arbor's shaft is a rod stretched between its lowest and highest tiers. `explode.ts` holds the table, and Vitest samples every pair's footprints at twenty-one slider positions: the set of parts in contact at any position is exactly the set at rest, which is the meshing teeth, the coaxial centre and hour arbors, the glide shaft in its plate, and one overlap the schematic already had (the minute hand sweeps the seconds hand's post; decision 47). Seventeen labels, in part colours, go in two columns with leader lines, placed by a new `stackLabels` (`shared/labels.ts`) that never overlaps. The camera stands back by what the movement grew; presets follow their parts. No plan view (no depth), no labels at rest. The budget gains a fully-pulled-apart stop at 0.85 ms. Decision 47.
 
 - **M10b: The `movement-3d` widget** (2026-12-21). The going train, the regulator, and the hands in three dimensions, built in code from M10a's table and `src/sim/movement.ts`, every part in its palette colour and lit softly. The glide wheel runs in detailed mode, regulated from full wind; every other arbor is geared to its angle, so the barrel turns once for 296,229 of its turns and the seconds arbor once in 60 s. Real time and 1/64 slow motion (the fast wheels are smears at real time, sharp in slow motion); Whole movement, Train, and Regulator presets, the last looking from the back at the glide wheel's magnet, the coil, the IC, and the crystal; drag (a finger turns only about the axis, so a vertical swipe scrolls), or arrow keys, to turn it. Without WebGL, or after the GPU context is lost, it draws a plan of the same movement and says why. `three` is imported by one module and fetched only as the slot nears the viewport; unmount releases the context. Added `PHYSICS.md` rows for the plates, regulator, and hands, and decision 46.
 
@@ -259,6 +261,8 @@ Newest first. One paragraph per task: what landed, the date, and the decisions i
 - **M0: Scaffold** (2026-09-25). Vite 8 and strict TypeScript 6, ESLint 10 with typescript-eslint, Prettier, Vitest 5, and Playwright 1.63, all behind `npm run check`. `src/runtime` has the scheduler (one loop, global pause, offscreen pause through IntersectionObserver, reduced motion with a per-widget Play button, a clamped step, and a loop that idles when nothing ticks), the light and dark palette (inlined into `index.html` at build time, with every part colour at WCAG AA for text), a HiDPI canvas, and button helpers. A placeholder widget proves it all end to end, on a 380 px touch project and a desktop project. Lint and a DOM-free `tsconfig` enforce `src/sim`'s purity and the scheduler's monopoly on `requestAnimationFrame`, each proven by a fixture that must fail. Jost is bundled from `@fontsource/jost`, and an e2e guard fails any test that makes an off-origin request. CI's `scaffold` gate is gone. The index page has the article's section skeleton with PROSE stubs, and a footnote crediting Bartosz Ciechanowski's *Mechanical Watch* as the inspiration, at the maintainer's request. Decisions 12 to 18, and an amendment to 10.
 
 ## Ideas, not yet scheduled
+
+- **Where the seconds hand stands.** The minute hand sweeps through the seconds hand's post (decision 47): the seconds arbor is 6 mm from the centre and the minute hand 10 mm long. Fixing it moves arbors M10a placed, so the gearing test's layout, the plan view, and D14's figures need rechecking. A choice for the maintainer: a centre seconds hand, or a sub-dial the hands do not sweep.
 
 Pull these up into a milestone when the maintainer decides they are the most valuable next thing.
 

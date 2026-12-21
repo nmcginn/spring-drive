@@ -19,11 +19,14 @@ import type { ArborId, SimControls, SimParams, SimState } from '../../sim/types.
 import { TAU, degToRad, radSToRevS, wrapAngleRad } from '../../sim/units.ts';
 import { UNIT_SPACE, formatCount, formatPlayback, withUnit } from '../shared/format.ts';
 import { blur } from '../shared/motion.ts';
+import { EXPLODED_TIER_GAP_M, REGULATOR_TIER, layerTier, maxOffsetM, tierOffsetM } from './explode.ts';
 import type { Role } from '../shared/colours.ts';
 
 // ---- The simulation ---------------------------------------------------------
 
 /** The two speeds on offer. Slow motion is 1/64: the glide wheel then turns once in 8 s, slow enough to follow its teeth. */
+const TOP_LAYER = Math.max(...TRAIN_MESHES.map((m) => m.layer));
+
 export const PLAYBACK_RATES = { real: 1, slow: 1 / 64 } as const;
 export type PlaybackId = keyof typeof PLAYBACK_RATES;
 
@@ -146,24 +149,32 @@ export function fitDistanceM(radiusM: number, fovDeg: number, aspect: number): n
   return radiusM / Math.sin(halfRad) / limiting;
 }
 
-/** The camera's pose for a preset, on a canvas of width ÷ height `aspect`. */
-export function presetPose(id: PresetId, aspect: number): Pose {
+/**
+ * The camera's pose for a preset, on a canvas of width ÷ height `aspect`, with
+ * the movement pulled apart by `explosion` (0 to 1). A pulled-apart movement
+ * is taller, so the views that show all of it stand back by what it grew, and
+ * the regulator view follows the regulator, which moves back with its tier.
+ */
+export function presetPose(id: PresetId, aspect: number, explosion = 0): Pose {
   const layout = movementLayout();
   const middleZ = (layout.trainTopM + layout.plate.zBottomM) / 2;
+  // The sphere round the plate and the furthest a tier stands from the middle. At rest, no
+  // farther than the plate's own radius, so the unexploded views are what they were.
+  const reachM = (radiusM: number): number => Math.hypot(radiusM, maxOffsetM(explosion));
   switch (id) {
     case 'whole':
       return {
         azimuthRad: degToRad(20),
         elevationRad: degToRad(42),
-        distanceM: fitDistanceM(PLATE_RADIUS_M, FOV_DEG, aspect),
+        distanceM: fitDistanceM(reachM(PLATE_RADIUS_M), FOV_DEG, aspect),
         targetM: [0, 0, middleZ],
       };
     case 'train':
       return {
         azimuthRad: 0,
         elevationRad: MAX_ELEVATION_RAD,
-        distanceM: fitDistanceM(PLATE_RADIUS_M * 1.02, FOV_DEG, aspect),
-        targetM: [0, 0, layout.trainTopM],
+        distanceM: fitDistanceM(reachM(PLATE_RADIUS_M * 1.02), FOV_DEG, aspect),
+        targetM: [0, 0, layout.trainTopM + tierOffsetM(layerTier(TOP_LAYER), explosion)],
       };
     case 'regulator': {
       const parts = [layout.magnet, layout.coil, layout.ic, layout.crystal];
@@ -173,10 +184,21 @@ export function presetPose(id: PresetId, aspect: number): Pose {
         azimuthRad: degToRad(-25),
         elevationRad: -degToRad(55),
         distanceM: fitDistanceM(PLATE_RADIUS_M * 0.85, FOV_DEG, aspect),
-        targetM: [x, y, layout.magnet.zBottomM],
+        targetM: [x, y, layout.magnet.zBottomM + tierOffsetM(REGULATOR_TIER, explosion)],
       };
     }
   }
+}
+
+/**
+ * The pose with its distance scaled for the movement being pulled apart from
+ * `fromExplosion` to `toExplosion`, so that a camera the reader has turned
+ * by hand still holds all of it: it stands back by as much as the reach grew.
+ * A preset's pose is recomputed instead, by `presetPose`.
+ */
+export function explodedPose(pose: Pose, fromExplosion: number, toExplosion: number): Pose {
+  const reach = (e: number): number => Math.hypot(PLATE_RADIUS_M, maxOffsetM(e));
+  return { ...pose, distanceM: (pose.distanceM * reach(toExplosion)) / reach(fromExplosion) };
 }
 
 /** An angle's equivalent in [−π, π): the signed way round, for going the short way to a goal. */
@@ -301,7 +323,16 @@ export function viewText(pose: Pose): string {
   return withUnit(deg, 0, '°');
 }
 
-export function readouts(state: MovementState, pose: Pose, playback: PlaybackId): ReadoutLine[] {
+/** The gap between neighbouring planes at `explosion`, for the slider's spoken value and the readout: the pulled-apart movement's one number. */
+export function explosionText(explosion: number): string {
+  return withUnit(
+    EXPLODED_TIER_GAP_M * 1e3 * Math.min(1, Math.max(0, Number.isFinite(explosion) ? explosion : 0)),
+    1,
+    'mm',
+  );
+}
+
+export function readouts(state: MovementState, pose: Pose, playback: PlaybackId, explosion = 0): ReadoutLine[] {
   const glideRevS = radSToRevS(state.sim.rotorOmegaRadS);
   return [
     { label: 'Glide wheel', value: withUnit(glideRevS, 2, 'rev/s'), role: 'glideWheel' },
@@ -311,5 +342,6 @@ export function readouts(state: MovementState, pose: Pose, playback: PlaybackId)
     { label: 'Train ratio, glide : barrel', value: trainRatioText(), role: 'train' },
     { label: 'Playback', value: formatPlayback(PLAYBACK_RATES[playback]) },
     { label: 'Turned', value: viewText(pose) },
+    { label: 'Gap between planes', value: explosionText(explosion) },
   ];
 }

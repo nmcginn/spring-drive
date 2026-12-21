@@ -20,6 +20,7 @@ import {
   Group,
   Material,
   Mesh,
+  Object3D,
   MeshLambertMaterial,
   PerspectiveCamera,
   Scene,
@@ -37,6 +38,19 @@ import type { ArborId } from '../../sim/types.ts';
 import { FOV_DEG, blurOpacities, cameraPositionM, renderPixelRatio, type Pose } from './logic.ts';
 import { colours, type Role } from '../shared/colours.ts';
 import { gearOutline } from './outline.ts';
+import {
+  DIAL_RING_TIER,
+  HOUR_TUBE_SCALE,
+  PLATE_TIER,
+  REGULATOR_TIER,
+  explodedParts,
+  handTier,
+  layerTier,
+  partZM,
+  shaftRadiusM,
+  tierOffsetM,
+  type ExplodedPart,
+} from './explode.ts';
 
 const MM = 1e3;
 const mm = (m: number): number => m * MM;
@@ -56,12 +70,8 @@ const LIGHT_DIRECTION: readonly [number, number, number] = [-0.25, -0.35, 1];
 const SOUTH_PALE = 0.55;
 /** Segments round a cylinder. Enough for a round edge at 380 px, few enough to stay cheap. */
 const CYLINDER_SEGMENTS = 32;
-/** Radius of an arbor's shaft, as a share of the narrowest pinion's root radius. */
-const SHAFT_SHARE = 0.4;
 /** The slope at a gear's edge, mm: 30 µm, about a pixel at the train view, so a rim shows without changing the teeth. */
 const BEVEL_MM = 0.03;
-/** The hour wheel's tube, as a multiple of a shaft's radius. */
-const HOUR_TUBE_SCALE = 1.6;
 
 type Tone = Role | 'plate' | 'southPole';
 
@@ -76,6 +86,10 @@ export interface MovementScene {
   setSize(cssWidth: number, cssHeight: number, devicePixelRatio: number): void;
   setTheme(t: Theme): void;
   setPose(pose: Pose): void;
+  /** Pull the movement apart along its axis: 0 is as it is, 1 is every tier a full gap from the next (`explode.ts`). */
+  setExplosion(explosion: number): void;
+  /** Where a point (x, y, z, m, in the movement as it stands at rest) falls on the canvas now, CSS px, with its tier's offset applied. */
+  project(pointM: readonly [number, number, number], tier: number): { x: number; y: number };
   /** Turn every arbor to its angle, and show the blurred wheels as smears. */
   setAngles(angles: Record<ArborId, number>, blurred: ReadonlySet<ArborId>): void;
   render(): void;
@@ -126,6 +140,14 @@ export function createScene(canvas: HTMLCanvasElement, context: WebGL2RenderingC
   };
   const mesh = (g: BufferGeometry, m: Material): Mesh => new Mesh(geometry(g), m);
 
+  // Everything that moves when the movement is pulled apart: an object, the z it stands at
+  // when it is not, and the tier whose offset it takes (`explode.ts`).
+  const lifts: { object: Object3D; baseZ: number; tier: number }[] = [];
+  const lift = <O extends Object3D>(object: O, tier: number): O => {
+    lifts.push({ object, baseZ: object.position.z, tier });
+    return object;
+  };
+
   const layout = movementLayout();
 
   // One group for each arbor, at its place in the plan, turned about its axis.
@@ -166,7 +188,6 @@ export function createScene(canvas: HTMLCanvasElement, context: WebGL2RenderingC
     { material: MeshLambertMaterial; smear: Mesh; smearMaterial: MeshLambertMaterial }[]
   >();
   const shaftSpan = new Map<ArborId, { low: number; high: number }>();
-  const rootRadii: number[] = [];
   for (const spec of TRAIN_MESHES) {
     const pair = meshGeometry(spec, layout.positions, TRAIN_MODULE_M);
     for (const g of [pair.driver, pair.driven]) {
@@ -190,11 +211,13 @@ export function createScene(canvas: HTMLCanvasElement, context: WebGL2RenderingC
       const gear = new Mesh(body, gm);
       const bottom = mm(layout.gearBottomM(g.layer));
       gear.position.z = bottom + BEVEL_MM;
+      lift(gear, layerTier(g.layer));
       arborGroup(g.arbor).add(gear);
       const sm = material('train', true);
       sm.opacity = 0;
       const smear = cylinder(mm(g.pitchRadiusM), bottom, bottom + mm(GEAR_THICKNESS_M), sm);
       smear.visible = false;
+      lift(smear, layerTier(g.layer));
       arborGroup(g.arbor).add(smear);
       const list = sharp.get(g.arbor) ?? [];
       list.push({ material: gm, smear, smearMaterial: sm });
@@ -203,11 +226,8 @@ export function createScene(canvas: HTMLCanvasElement, context: WebGL2RenderingC
       span.low = Math.min(span.low, bottom);
       span.high = Math.max(span.high, bottom + mm(GEAR_THICKNESS_M));
       shaftSpan.set(g.arbor, span);
-      rootRadii.push(g.rootRadiusM);
     }
   }
-  const shaftRadius = mm(Math.min(...rootRadii)) * SHAFT_SHARE;
-  const trainTop = mm(layout.trainTopM);
 
   // The barrel is a drum over its gear: the mainspring's part, standing for the spring inside.
   const barrelRoot = Math.max(
@@ -216,32 +236,31 @@ export function createScene(canvas: HTMLCanvasElement, context: WebGL2RenderingC
     ),
   );
   const barrelSpan = shaftSpan.get('barrel');
+  const barrelLayer = TRAIN_MESHES.find((m) => m.driver.arbor === 'barrel')?.layer ?? 0;
   if (barrelSpan) {
-    arborGroup('barrel').add(
-      cylinder(mm(barrelRoot) * 0.85, barrelSpan.high, barrelSpan.high + mm(GEAR_THICKNESS_M), material('mainspring')),
+    const drum = cylinder(
+      mm(barrelRoot) * 0.85,
+      barrelSpan.high,
+      barrelSpan.high + mm(GEAR_THICKNESS_M),
+      material('mainspring'),
     );
+    arborGroup('barrel').add(lift(drum, layerTier(barrelLayer)));
   }
 
-  // The arbors' shafts. The ones that carry a hand, and the glide wheel's, are drawn in those parts' colours.
+  // The arbors' shafts, from the table that the exploded view's tests hold to account
+  // (`explode.ts`): each is a rod between two tiers, stretched as they part. The glide
+  // wheel's and the hands' are in those parts' colours.
   const hands = layout.hands;
-  const handArbors: Record<string, number> = {
-    centre: hands.minute.zBottomM,
-    seconds: hands.seconds.zBottomM,
-    hour: hands.hour.zBottomM,
-  };
   const magnet = layout.magnet;
-  for (const [arbor, span] of shaftSpan) {
-    const group = arborGroup(arbor);
-    const handZ = handArbors[arbor];
-    const top = handZ === undefined ? span.high : mm(handZ);
-    if (arbor === 'glide') {
-      group.add(cylinder(shaftRadius, mm(magnet.zTopM), span.high, material('glideWheel')));
-    } else {
-      // The hour wheel turns on a tube round the centre arbor's shaft, so it is a little wider.
-      const radius = arbor === 'hour' ? shaftRadius * HOUR_TUBE_SCALE : shaftRadius;
-      group.add(cylinder(radius, span.low, handZ === undefined ? span.high : trainTop, material('train')));
-      if (handZ !== undefined) group.add(cylinder(radius, trainTop, top, material('hands')));
-    }
+  const shafts: { rod: Mesh; part: ExplodedPart; restLengthMm: number }[] = [];
+  for (const part of explodedParts().filter((p) => p.id.startsWith('shaft:'))) {
+    if (!part.arbor) throw new Error(`${part.id} belongs to no arbor`);
+    // The hour wheel turns on a tube round the centre arbor's shaft, so it is a little wider.
+    const radius = shaftRadiusM() * (part.arbor === 'hour' ? HOUR_TUBE_SCALE : 1);
+    const tone: Tone = part.role ?? 'train';
+    const rod = cylinder(mm(radius), mm(part.zBottomM), mm(part.zTopM), material(tone));
+    arborGroup(part.arbor).add(rod);
+    shafts.push({ rod, part, restLengthMm: mm(part.zTopM - part.zBottomM) });
   }
 
   // The glide wheel's magnet, two poles, and its smear.
@@ -268,19 +287,19 @@ export function createScene(canvas: HTMLCanvasElement, context: WebGL2RenderingC
   const magnetSmear = cylinder(magnetRadius, mm(magnet.zBottomM), mm(magnet.zTopM), magnetSmearMaterial);
   magnetSmear.visible = false;
   // CylinderGeometry's theta runs from +z, and the cylinder is stood on its end by a quarter turn about x, so a half from π/2 to 3π/2 lies towards +y: the north pole, at the wheel's starting angle.
-  glide.add(north, south, magnetSmear);
+  glide.add(lift(north, REGULATOR_TIER), lift(south, REGULATOR_TIER), lift(magnetSmear, REGULATOR_TIER));
 
   // The coil, IC, and crystal, on the back of the plate.
   const coil = cylinder(mm(layout.coil.radiusM), mm(layout.coil.zBottomM), mm(layout.coil.zTopM), material('coil'));
   coil.position.x = mm(layout.coil.xM);
   coil.position.y = mm(layout.coil.yM);
-  scene.add(coil);
+  scene.add(lift(coil, REGULATOR_TIER));
   const ic = mesh(
     new BoxGeometry(mm(layout.ic.sideM), mm(layout.ic.sideM), mm(layout.ic.zTopM - layout.ic.zBottomM)),
     material('ic'),
   );
   ic.position.set(mm(layout.ic.xM), mm(layout.ic.yM), mm((layout.ic.zTopM + layout.ic.zBottomM) / 2));
-  scene.add(ic);
+  scene.add(lift(ic, REGULATOR_TIER));
   const crystal = mesh(
     new CylinderGeometry(
       mm(layout.crystal.diameterM) / 2,
@@ -296,14 +315,14 @@ export function createScene(canvas: HTMLCanvasElement, context: WebGL2RenderingC
     mm(layout.crystal.yM),
     mm(layout.crystal.zTopM - layout.crystal.diameterM / 2),
   );
-  scene.add(crystal);
+  scene.add(lift(crystal, REGULATOR_TIER));
 
   // The back plate: a rim and four straps, so the regulator shows through from the dial side.
   const plate = layout.plate;
   const rim = ring(mm(plate.radiusM), mm(plate.radiusM - plate.strapWidthM), mm(plate.zTopM - plate.zBottomM));
   const rimMesh = mesh(rim, material('plate'));
   rimMesh.position.z = mm(plate.zBottomM);
-  scene.add(rimMesh);
+  scene.add(lift(rimMesh, PLATE_TIER));
   // Each strap spans the plate's diameter, so two make the four spokes.
   for (const angle of [Math.PI / 4, (3 * Math.PI) / 4]) {
     const strap = mesh(
@@ -312,7 +331,7 @@ export function createScene(canvas: HTMLCanvasElement, context: WebGL2RenderingC
     );
     strap.rotation.z = angle;
     strap.position.z = mm((plate.zTopM + plate.zBottomM) / 2);
-    scene.add(strap);
+    scene.add(lift(strap, PLATE_TIER));
   }
 
   // The dial ring, and the hands over it.
@@ -322,17 +341,17 @@ export function createScene(canvas: HTMLCanvasElement, context: WebGL2RenderingC
     material('plate'),
   );
   dialMesh.position.z = mm(dial.zBottomM);
-  scene.add(dialMesh);
-  const addHand = (arbor: ArborId, hand: typeof hands.hour): void => {
+  scene.add(lift(dialMesh, DIAL_RING_TIER));
+  const addHand = (arbor: ArborId, hand: typeof hands.hour, rank: 1 | 2 | 3): void => {
     const tail = mm(HAND_WIDTH_M) * 1.5;
     const length = mm(hand.lengthM) + tail;
     const bar = mesh(new BoxGeometry(mm(hand.widthM), length, mm(hand.zTopM - hand.zBottomM)), material('hands'));
     bar.position.set(0, (mm(hand.lengthM) - tail) / 2, mm((hand.zBottomM + hand.zTopM) / 2));
-    arborGroup(arbor).add(bar);
+    arborGroup(arbor).add(lift(bar, handTier(rank)));
   };
-  addHand('hour', hands.hour);
-  addHand('centre', hands.minute);
-  addHand('seconds', hands.seconds);
+  addHand('hour', hands.hour, 1);
+  addHand('centre', hands.minute, 2);
+  addHand('seconds', hands.seconds, 3);
 
   // ---- Colours, size, and the frame ----
 
@@ -383,6 +402,24 @@ export function createScene(canvas: HTMLCanvasElement, context: WebGL2RenderingC
     north.visible = !smeared;
     south.visible = !smeared;
   }
+
+  function setExplosion(explosion: number): void {
+    explosionNow = explosion;
+    for (const { object, baseZ, tier } of lifts) object.position.z = baseZ + mm(tierOffsetM(tier, explosion));
+    for (const { rod, part, restLengthMm } of shafts) {
+      const [low, high] = partZM(part, explosion);
+      rod.scale.y = mm(high - low) / restLengthMm;
+      rod.position.z = mm((low + high) / 2);
+    }
+  }
+
+  function project(pointM: readonly [number, number, number], tier: number): { x: number; y: number } {
+    camera.updateMatrixWorld();
+    const p = new Vector3(mm(pointM[0]), mm(pointM[1]), mm(pointM[2] + lastExplosionOffset(tier))).project(camera);
+    return { x: (p.x * 0.5 + 0.5) * cssWidth, y: (-p.y * 0.5 + 0.5) * cssHeight };
+  }
+  let explosionNow = 0;
+  const lastExplosionOffset = (tier: number): number => tierOffsetM(tier, explosionNow);
 
   function render(): void {
     renderer.render(scene, camera);
@@ -435,7 +472,7 @@ export function createScene(canvas: HTMLCanvasElement, context: WebGL2RenderingC
     renderer.forceContextLoss();
   }
 
-  return { setSize, setTheme, setPose, setAngles, render, probes, onContextLost, dispose };
+  return { setSize, setTheme, setPose, setExplosion, project, setAngles, render, probes, onContextLost, dispose };
 }
 
 /** An annulus between two radii, extruded `depth` up from z = 0. */
