@@ -552,7 +552,8 @@ describe('tri-synchro: controls', () => {
 
 describe('movement-3d: controls', () => {
   const movement = WIDGETS[7];
-  const turned = (values: () => string[]) => values().at(-1);
+  // The view's azimuth is the second from last readout, before the gap between planes.
+  const turned = (values: () => string[]) => values().at(-2);
 
   it('says why it shows a plan when the browser has no WebGL', () => {
     const { root } = setup(movement);
@@ -613,6 +614,14 @@ describe('movement-3d: controls', () => {
     send('pointerup', 160, 160);
   });
 
+  it('has no pull-apart slider on a plan, which has no depth, and reads a gap of nothing', () => {
+    const { root, values } = setup(movement);
+    const slider = root().querySelector<HTMLInputElement>('input[type="range"]')!;
+    expect(slider.closest('label')!.style.display).toBe('none');
+    expect(root().querySelector('.movement-labels')).toBeNull();
+    expect(values().at(-1)).toBe('0.0\u202fmm');
+  });
+
   it('switches to slow motion and back, and says the rate', () => {
     const { button, values } = setup(movement);
     const slow = button('Slow motion, 1/64 of real time: turn the movement slowly enough to follow its teeth');
@@ -643,6 +652,7 @@ describe('movement-3d: controls', () => {
       '296,229\u202f:\u202f1',
       '1×',
       '20\u202f°',
+      '0.0\u202fmm',
     ]);
   });
 });

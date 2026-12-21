@@ -20,6 +20,8 @@ import {
   blurOpacities,
   cameraPositionM,
   dragPose,
+  explodedPose,
+  explosionText,
   fitDistanceM,
   glideAngleRad,
   heightForWidth,
@@ -34,6 +36,7 @@ import {
   viewText,
   type Pose,
 } from '../../src/widgets/movement-3d/logic.ts';
+import { maxOffsetM, tierOffsetM, REGULATOR_TIER } from '../../src/widgets/movement-3d/explode.ts';
 import { gearOutline } from '../../src/widgets/movement-3d/outline.ts';
 
 const params = DEFAULT_PARAMS;
@@ -375,5 +378,60 @@ describe('the gear outlines', () => {
         false,
       );
     }
+  });
+});
+
+describe('the camera when the movement is pulled apart', () => {
+  it('is the camera it was at rest, for every preset, with the slider at zero', () => {
+    for (const { id } of PRESETS) expect(presetPose(id, 1, 0)).toEqual(presetPose(id, 1));
+  });
+
+  it('stands back as the movement grows taller, so the whole of it stays inside the view', () => {
+    // The sphere round the plate and the furthest tier. Not a tolerance on a fit: the distance is this radius's own.
+    const at = (e: number) => fitDistanceM(Math.hypot(PLATE_RADIUS_M, maxOffsetM(e)), FOV_DEG, 1);
+    expect(presetPose('whole', 1, 1).distanceM).toBeCloseTo(at(1), 12);
+    let last = 0;
+    for (const e of [0, 0.25, 0.5, 0.75, 1]) {
+      const d = presetPose('whole', 1, e).distanceM;
+      expect(d).toBeGreaterThanOrEqual(last);
+      last = d;
+    }
+    expect(presetPose('whole', 1, 1).distanceM).toBeGreaterThan(presetPose('whole', 1, 0).distanceM * 1.3);
+  });
+
+  it('keeps the regulator view on the regulator, which moves back with its tier', () => {
+    const rest = presetPose('regulator', 1, 0);
+    const apart = presetPose('regulator', 1, 1);
+    expect(apart.targetM[2] - rest.targetM[2]).toBeCloseTo(tierOffsetM(REGULATOR_TIER, 1), 12);
+    expect(apart.targetM[2]).toBeLessThan(rest.targetM[2]);
+    expect(apart.azimuthRad).toBe(rest.azimuthRad);
+    expect(apart.elevationRad).toBe(rest.elevationRad);
+  });
+
+  it('scales a camera the reader has turned by hand by the same reach, and back again exactly', () => {
+    const turned = dragPose(presetPose('whole', 1), 120, 40, 'mouse');
+    const out = explodedPose(turned, 0, 1);
+    expect(out.distanceM).toBeCloseTo(presetPose('whole', 1, 1).distanceM, 12);
+    expect(out.azimuthRad).toBe(turned.azimuthRad);
+    expect(explodedPose(out, 1, 0).distanceM).toBeCloseTo(turned.distanceM, 12);
+  });
+});
+
+describe('the pull-apart readout', () => {
+  it('says the gap between planes in millimetres, to a tenth, from 0.0 to 2.0', () => {
+    expect(explosionText(0)).toBe('0.0\u202fmm');
+    expect(explosionText(0.5)).toBe('1.0\u202fmm');
+    expect(explosionText(1)).toBe('2.0\u202fmm');
+  });
+
+  it('holds a slider outside its range, or not a number, at its ends', () => {
+    expect(explosionText(3)).toBe('2.0\u202fmm');
+    expect(explosionText(-1)).toBe('0.0\u202fmm');
+    expect(explosionText(Number.NaN)).toBe('0.0\u202fmm');
+  });
+
+  it('is the last line of the readouts, with a unit', () => {
+    const lines = readouts(initialMovementState(params), presetPose('whole', 1), 'real', 0.5);
+    expect(lines[lines.length - 1]).toEqual({ label: 'Gap between planes', value: '1.0\u202fmm' });
   });
 });

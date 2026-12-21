@@ -76,6 +76,20 @@ const STOPS: Stop[] = [
     widget: 'movement-3d',
     setUp: (page) => press(page.locator('.widget-movement-3d').getByRole('button', { name: /^Slow motion/ })),
   },
+  // Fully pulled apart: the scene is the same size, but seventeen labels are placed and their
+  // leaders drawn every time the camera or the slider moves, and the camera stands back.
+  {
+    name: 'movement-3d pulled fully apart, with its labels',
+    widget: 'movement-3d',
+    setUp: (page) =>
+      page
+        .locator('.widget-movement-3d')
+        .getByRole('slider', { name: /^Pull apart/ })
+        .evaluate((input: HTMLInputElement) => {
+          input.value = '1';
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        }),
+  },
 ];
 
 async function summary(page: Page): Promise<FrameCostSummary> {

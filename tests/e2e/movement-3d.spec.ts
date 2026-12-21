@@ -377,4 +377,195 @@ test.describe('movement-3d', () => {
     await press(page.getByRole('button', { name: 'Resume animations' }));
     await expectTicking(page, MOVEMENT);
   });
+  // ---- The exploded view (M10c) ----
+
+  const slider = (page: Page) => page.locator(MOVEMENT).getByRole('slider', { name: /^Pull apart/ });
+  /** Set the slider to `value` the way a drag to it would: the browser's own `input` event. A click at the track's very end misses the thumb's box. */
+  async function setPull(page: Page, value: number): Promise<void> {
+    await slider(page).evaluate((input: HTMLInputElement, v: number) => {
+      input.value = String(v);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }, value);
+  }
+  const labels = (page: Page) =>
+    page.locator(`${MOVEMENT} .movement-labels:not([hidden]) .movement-label:not([hidden])`);
+
+  /** Every visible label's box, in page coordinates, with the text and the colour it is drawn in. */
+  async function labelBoxes(page: Page) {
+    return labels(page).evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return {
+          text: el.textContent ?? '',
+          part: (el as HTMLElement).dataset.part ?? null,
+          colour: getComputedStyle(el).color,
+          x0: r.left,
+          y0: r.top,
+          x1: r.right,
+          y1: r.bottom,
+        };
+      }),
+    );
+  }
+
+  for (const scheme of ['light', 'dark'] as const satisfies readonly Scheme[]) {
+    test(`pulls apart, and names every part in its colour with no label over another, ${scheme} scheme`, async ({
+      page,
+      snap,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await open(page);
+      await expect(labels(page)).toHaveCount(0);
+      await expect(readout(page, MOVEMENT, 'Gap between planes')).toHaveText('0.0\u202fmm');
+      await setPull(page, 1);
+      await expect(readout(page, MOVEMENT, 'Gap between planes')).toHaveText('2.0\u202fmm');
+      await settled(page);
+      // Seventeen parts have names: four of the regulator, the plate, seven wheels, the barrel, the ring, and three hands.
+      await expect(labels(page)).toHaveCount(17);
+      const view0 = (await view(page).boundingBox())!;
+      const boxes = await labelBoxes(page);
+      for (const b of boxes) {
+        // Inside the view.
+        expect(b.x0, b.text).toBeGreaterThanOrEqual(view0.x - 0.5);
+        expect(b.x1, b.text).toBeLessThanOrEqual(view0.x + view0.width + 0.5);
+        expect(b.y0, b.text).toBeGreaterThanOrEqual(view0.y - 0.5);
+        expect(b.y1, b.text).toBeLessThanOrEqual(view0.y + view0.height + 0.5);
+      }
+      for (let i = 0; i < boxes.length; i++) {
+        for (let j = i + 1; j < boxes.length; j++) {
+          const a = boxes[i]!;
+          const b = boxes[j]!;
+          const apart = a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0;
+          expect(apart, `${a.text} overlaps ${b.text}`).toBe(true);
+        }
+      }
+      // A part's label is the colour the prose gives the part; the plate and the ring have none.
+      const expectedColour = (part: string): string => {
+        const hex = THEMES[scheme].parts[part as keyof (typeof THEMES)[Scheme]['parts']];
+        const [r, g, b] = hexRgb(hex);
+        return `rgb(${r}, ${g}, ${b})`;
+      };
+      for (const b of boxes) {
+        if (b.part) expect(b.colour, b.text).toBe(expectedColour(b.part));
+        else expect(['Back plate', 'Dial ring']).toContain(b.text);
+      }
+      expect(
+        boxes
+          .filter((b) => !b.part)
+          .map((b) => b.text)
+          .sort(),
+      ).toEqual(['Back plate', 'Dial ring']);
+      await snap(page, `movement-3d-exploded-${scheme}`);
+
+      // Back to nothing: the names go, and the movement is the one it was.
+      await setPull(page, 0);
+      await expect(labels(page)).toHaveCount(0);
+      await expect(readout(page, MOVEMENT, 'Gap between planes')).toHaveText('0.0\u202fmm');
+    });
+  }
+
+  test('moves the labels with the model as it is turned, and keeps them apart', async ({ page, snap }) => {
+    await open(page);
+    await setPull(page, 1);
+    await settled(page);
+    const before = await labelBoxes(page);
+    await view(page).focus();
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft');
+    await expect
+      .poll(async () => JSON.stringify((await labelBoxes(page)).map((b) => [b.text, Math.round(b.y0)])))
+      .not.toBe(JSON.stringify(before.map((b) => [b.text, Math.round(b.y0)])));
+    const after = await labelBoxes(page);
+    for (let i = 0; i < after.length; i++) {
+      for (let j = i + 1; j < after.length; j++) {
+        const a = after[i]!;
+        const b = after[j]!;
+        expect(a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0, `${a.text} overlaps ${b.text}`).toBe(true);
+      }
+    }
+    await snap(page, 'movement-3d-exploded-turned');
+  });
+
+  test('pulls apart from the keyboard, and each preset still frames all of it', async ({ page, snap }) => {
+    await open(page);
+    await slider(page).focus();
+    await page.keyboard.press('End');
+    await expect(readout(page, MOVEMENT, 'Gap between planes')).toHaveText('2.0\u202fmm');
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', /gap between planes 2\.0\u202fmm/);
+    for (const [name, shot] of [
+      ['Train', 'train'],
+      ['Regulator', 'regulator'],
+      ['Whole movement', 'whole'],
+    ] as const) {
+      await press(page.getByRole('button', { name: new RegExp(`^${name}`) }));
+      await settled(page);
+      await snap(page, `movement-3d-exploded-${shot}`);
+    }
+    await slider(page).focus();
+    await page.keyboard.press('Home');
+    await expect(labels(page)).toHaveCount(0);
+  });
+
+  test('under reduced motion, pulls apart at once with nothing ticking', async ({ page, snap }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open(page);
+    await expectStill(page, MOVEMENT);
+    await setPull(page, 1);
+    await expect(labels(page)).toHaveCount(17);
+    await frames(page, 10);
+    expect(await ticks(page, MOVEMENT)).toBe(0);
+    await snap(page, 'movement-3d-exploded-reduced-motion');
+  });
+
+  test('pulls apart while paused, and keeps its parts apart on resume', async ({ page }) => {
+    await open(page);
+    await press(page.getByRole('button', { name: 'Pause animations' }));
+    await expectStill(page, MOVEMENT);
+    await setPull(page, 0.5);
+    await expect(readout(page, MOVEMENT, 'Gap between planes')).toHaveText('1.0\u202fmm');
+    await expect(labels(page)).toHaveCount(17);
+    await press(page.getByRole('button', { name: 'Resume animations' }));
+    await expectTicking(page, MOVEMENT);
+    await expect(readout(page, MOVEMENT, 'Gap between planes')).toHaveText('1.0\u202fmm');
+    await expect(labels(page)).toHaveCount(17);
+  });
+
+  test('takes its labels and its slider with it on unmount, and a remount starts together', async ({ page }) => {
+    await open(page);
+    await setPull(page, 1);
+    await expect(labels(page)).toHaveCount(17);
+    const url = await page.evaluate(
+      () => performance.getEntriesByType('resource').find((r) => /movement-3d-[\w-]+\.js/.test(r.name))?.name ?? '',
+    );
+    const result = await page.evaluate(async (chunk) => {
+      const { mount } = (await import(/* @vite-ignore */ chunk)) as { mount: (el: HTMLElement) => () => void };
+      const host = document.createElement('div');
+      document.body.append(host);
+      const unmount = mount(host);
+      const input = host.querySelector<HTMLInputElement>('input[type="range"]')!;
+      input.value = '1';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      const shown = host.querySelectorAll('.movement-labels:not([hidden]) .movement-label:not([hidden])').length;
+      unmount();
+      const left = host.childElementCount;
+      const again = mount(host);
+      const fresh = host.querySelectorAll('.movement-labels:not([hidden]) .movement-label:not([hidden])').length;
+      again();
+      host.remove();
+      return { shown, left, fresh };
+    }, url);
+    expect(result).toEqual({ shown: 17, left: 0, fresh: 0 });
+  });
+
+  test('leaves the slider and the labels off a plan, which has no depth to pull apart', async ({ page }) => {
+    await open(page);
+    await setPull(page, 1);
+    await expect(labels(page)).toHaveCount(17);
+    await view(page).evaluate((c: HTMLCanvasElement) => {
+      c.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+    });
+    await expect(page.locator(`${MOVEMENT} .widget-note`)).toContainText('lost');
+    await expect(slider(page)).toBeHidden();
+    await expect(labels(page)).toHaveCount(0);
+    await expect(readout(page, MOVEMENT, 'Gap between planes')).toHaveText('0.0\u202fmm');
+  });
 });

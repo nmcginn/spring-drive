@@ -252,6 +252,59 @@ a:focus-visible {
   order: 1;
 }
 
+.movement-view {
+  position: relative;
+}
+
+/* The names of the parts, over the view while it is pulled apart (M10c). The
+   layer never takes a pointer, so a drag that starts on a label still turns
+   the model. A part's colour is the prose's own: .part[data-part] sets it. */
+.movement-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.movement-labels[hidden] {
+  display: none;
+}
+
+.movement-leaders {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.movement-leader {
+  /* The plate and the dial ring belong to no part, so their line is neutral. */
+  color: var(--ui-muted);
+  stroke: currentColor;
+  stroke-width: 1;
+  fill: currentColor;
+  opacity: 0.85;
+}
+
+.movement-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--ui-text);
+  background: color-mix(in srgb, var(--ui-surface) 82%, transparent);
+}
+
+.movement-label.part {
+  font-weight: 600;
+}
+
 .movement-view canvas {
   display: block;
   width: 100%;
