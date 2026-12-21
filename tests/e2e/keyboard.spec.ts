@@ -22,6 +22,7 @@ const WIDGET_ORDER = [
   'widget-quartz',
   'widget-loop',
   'widget-tri-synchro',
+  'widget-movement-3d',
 ];
 
 /**
@@ -162,7 +163,10 @@ test.describe('keyboard', () => {
     const controls = stops.filter((s) => s.owner.startsWith('widget-'));
     // Every control of every widget: buttons other than the hidden Play
     // buttons, and sliders. Counted on the page once all have mounted.
-    const expected = await page.locator('.widget .controls button:visible, .widget .controls input').count();
+    // Plus each 3D view, which is a Tab stop of its own: the arrow keys turn it.
+    const expected = await page
+      .locator('.widget .controls button:visible, .widget .controls input, .widget .movement-canvas')
+      .count();
     expect(controls.length).toBe(expected);
     for (const stop of stops) {
       expect(stop, `${stop.owner}: ${stop.name}`).toMatchObject({

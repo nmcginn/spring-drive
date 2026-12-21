@@ -33,6 +33,7 @@ describe('the colour roles', () => {
   // uses for it. If the article and the table ever disagree about whose
   // colour a thing is, this fails.
   const NAMED: Record<Exclude<Role, 'speed' | 'brake' | 'reference'>, string> = {
+    train: 'going train',
     glideWheel: 'glide wheel',
     hands: 'hands',
     mainspring: 'mainspring',
@@ -56,7 +57,9 @@ describe('the colour roles', () => {
     expect(ROLES.reference).toBe(ROLES.crystal);
   });
 
-  it('leave the train’s colour to the train, which no widget draws, so friction is never mistaken for it', () => {
-    expect(Object.values(ROLES)).not.toContain('train');
+  it('give the train’s colour to the train alone, so friction, which is neutral, is never mistaken for it', () => {
+    // The 3D movement is the one widget that draws the train (decision 46).
+    const trainRoles = ROLE_IDS.filter((role) => ROLES[role] === 'train');
+    expect(trainRoles).toEqual(['train']);
   });
 });

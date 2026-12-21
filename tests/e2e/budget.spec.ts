@@ -66,6 +66,16 @@ const STOPS: Stop[] = [
     widget: 'tri-synchro',
     setUp: (page) => pressAt(page.getByRole('slider', { name: 'Time runs at' }), 0.99),
   },
+  // Every tooth drawn, no smears: slow motion is the 3D view's most
+  // expensive state for the main thread, as the simulation steps the same
+  // either way and the scene is the same size. At real time the fast
+  // wheels are smears, which are cheaper, so the budget is read at both.
+  { name: 'movement-3d at real time, regulated', widget: 'movement-3d' },
+  {
+    name: 'movement-3d in slow motion, every tooth sharp',
+    widget: 'movement-3d',
+    setUp: (page) => press(page.locator('.widget-movement-3d').getByRole('button', { name: /^Slow motion/ })),
+  },
 ];
 
 async function summary(page: Page): Promise<FrameCostSummary> {
@@ -79,7 +89,8 @@ async function summary(page: Page): Promise<FrameCostSummary> {
  */
 async function traceFrames(browser: Browser, page: Page, count: number): Promise<MainThreadCost> {
   await browser.startTracing(page, {
-    categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'blink'],
+    // `gpu` carries a WebGL canvas's read-back (`GLES2::ReadPixels`), which trace.ts sets aside.
+    categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'blink', 'gpu'],
   });
   await frames(page, count);
   const buffer = await browser.stopTracing();
@@ -92,7 +103,13 @@ for (const stop of STOPS) {
     await page.goto('/?budget');
     const slot = page.locator(`[data-widget="${stop.widget}"]`);
     await slot.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    await expect(page.locator(`.widget-${stop.widget}`)).toBeInViewport();
+    // A widget taller than the slot it mounts into (the 3D movement, last on
+    // the page) pushes itself off centre, or off the screen, as it mounts: so
+    // wait for it, then centre the widget itself.
+    const widget = page.locator(`.widget-${stop.widget}`);
+    await expect(widget).toBeVisible();
+    await widget.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await expect(widget).toBeInViewport();
     await stop.setUp?.(page);
     // Let lazy chunks, fonts, and the first frames' allocations settle.
     await frames(page, 30);

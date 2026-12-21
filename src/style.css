@@ -234,3 +234,39 @@ a:focus-visible {
   color: var(--ui-muted);
   font-size: 0.875rem;
 }
+
+/* The 3D movement (decision 46). The view is first on screen but last in the
+   reading order after the controls, so Tab reaches the Play button first
+   (decision 41) and the view next. */
+.widget-movement-3d {
+  display: flex;
+  flex-direction: column;
+}
+
+.widget-movement-3d .movement-view {
+  order: -1;
+}
+
+.widget-movement-3d .controls,
+.widget-movement-3d .readouts {
+  order: 1;
+}
+
+.movement-view canvas {
+  display: block;
+  width: 100%;
+  /* Horizontal drags turn the model; vertical ones belong to the page, so a
+     reader scrolling past with a thumb is never caught (decision 43). */
+  touch-action: pan-y;
+  cursor: grab;
+  border-radius: 6px;
+}
+
+.movement-view canvas:active {
+  cursor: grabbing;
+}
+
+.movement-view canvas:focus-visible {
+  outline: 2px solid var(--ui-text);
+  outline-offset: 2px;
+}

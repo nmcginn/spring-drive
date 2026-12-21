@@ -12,11 +12,11 @@ If a task turns out to be larger than one PR, land the smallest **complete** sli
 
 Update this at the end of every session.
 
-- Current milestone: none. M9 and M10a are done. M0 merged as #2, M1 as #5, M2 as #6, M3 as #8, M4 as #9, M5 as #10, M6 as #11, decision 35 as #12, M7 as #13, M7b as #14, M8 as #15, the loop e2e fix as #16, M9a as #17, M9b as #18, M9c as #19, and M9d as #20. M10a is open for review.
-- Last session: 2026-12-20, M10a: the schematic movement's gearing, as `src/sim/gearing.ts`: eight meshes whose teeth reproduce `GEAR_RATIO` exactly (72 ÷ 7 × 6 × 10 × 8 × 6 × 10), the hands geared exactly, a layout that fits a 28 mm movement, and teeth that interleave. Six new rows and D14 in `PHYSICS.md`; no figure moved.
-- Open PRs waiting on review: M10a (`nightly/2026-12-20-m10a-train-gearing`).
+- Current milestone: none. M9, M10a, and M10b are done. M0 merged as #2, M1 as #5, M2 as #6, M3 as #8, M4 as #9, M5 as #10, M6 as #11, decision 35 as #12, M7 as #13, M7b as #14, M8 as #15, the loop e2e fix as #16, M9a as #17, M9b as #18, M9c as #19, and M9d as #20, and M10a as #28. M10b is open for review.
+- Last session: 2026-12-21, M10b: the `movement-3d` widget. A three.js model of the going train, the regulator behind a skeleton plate, and the hands over a dial ring, turned by the regulated simulation's glide wheel through M10a's exact gearing, with real-time and 1/64 slow motion, three camera presets, drag and arrow keys to turn it, a plan view where WebGL is missing or lost, and its part colours checked in rendered pixels. `three` 0.187.0 is the one new runtime dependency, in a lazy 148 kB gzipped chunk (decision 46). Twenty-three new `params.ts` constants with `PHYSICS.md` rows, all assumptions; no figure in **Model predictions** moved.
+- Open PRs waiting on review: M10b (`nightly/2026-12-21-m10b-movement-3d`).
 - For the maintainer, not blocking anything: once the site has its public address, set `SITE_URL` in Cloudflare Pages for Production (README, Deployment). Until then, previews show the card from each deployment's own address, and the page has no canonical URL.
-- Next up: M10b, the `movement-3d` widget (it needs M10a, which is open: stack on it one deep, or wait for it to merge).
+- Next up: M10c, the exploded view (it needs M10b, which is open: stack on it one deep, or wait for it to merge).
 
 ## Open questions for the maintainer
 
@@ -201,7 +201,7 @@ Planned on 2026-12-20, at the maintainer's request, and split into three tasks t
 
 ### M10b: The `movement-3d` widget
 
-- [ ] **A 3D model of the movement that the reader can turn, its train driven by the simulation.**
+- [x] **A 3D model of the movement that the reader can turn, its train driven by the simulation.**
   *Needs:* M10a.
   *Decided:* three.js is accepted as a lazy chunk of about 149 kB gzipped; parts are drawn in their palette colours, lit softly, not as finished metal; and on touch a horizontal drag spins the model while a vertical swipe scrolls the page, with tilt left to the preset buttons (decision 43).
   *Scope:* three.js is the one runtime dependency this widget is allowed. It is flagged in the PR, and its version and tree-shaking are recorded in a decision. The geometry is generated in code from M10a's table: wheels and pinions with real tooth counts, the barrel, the glide wheel and its magnet, the coil, the crystal, the IC, simplified plates and bridges, and the hands over a dial ring. It is not loaded from a modelled asset. Detailed mode drives it, regulated from full wind, opening locked as the loop widget does (decision 29). A speed control offers real time and slow motion. Arbors too fast to follow are drawn blurred, as the 2D widgets draw them, not aliased. Camera presets are buttons (the whole movement, the train, the regulator), and dragging turns the model.
@@ -228,6 +228,8 @@ Planned on 2026-12-20, at the maintainer's request, and split into three tasks t
 ## Done
 
 Newest first. One paragraph per task: what landed, the date, and the decisions it added.
+
+- **M10b: The `movement-3d` widget** (2026-12-21). The going train, the regulator, and the hands in three dimensions, built in code from M10a's table and `src/sim/movement.ts`, every part in its palette colour and lit softly. The glide wheel runs in detailed mode, regulated from full wind; every other arbor is geared to its angle, so the barrel turns once for 296,229 of its turns and the seconds arbor once in 60 s. Real time and 1/64 slow motion (the fast wheels are smears at real time, sharp in slow motion); Whole movement, Train, and Regulator presets, the last looking from the back at the glide wheel's magnet, the coil, the IC, and the crystal; drag (a finger turns only about the axis, so a vertical swipe scrolls), or arrow keys, to turn it. Without WebGL, or after the GPU context is lost, it draws a plan of the same movement and says why. `three` is imported by one module and fetched only as the slot nears the viewport; unmount releases the context. Added `PHYSICS.md` rows for the plates, regulator, and hands, and decision 46.
 
 - **M10a: The train's tooth counts** (2026-12-20). `src/sim/gearing.ts` gives the schematic movement its gearing, as pure kinematics nothing renders yet: eight meshes (six in the going train, two in the motion work), each with its teeth and its plane of the stack, and a plan layout of nine arbors. The teeth are forced where the clock forces them: 72 ÷ 7 for the barrel to the centre pinion, then 6, 10, 8, 6, 10, whose product is exactly `GEAR_RATIO` = 2,073,600 ÷ 7, compared as reduced integers. At 8 rev/s the seconds arbor turns in 60 s, the centre arbor in 3,600 s, the hour arbor in 12 h, and the hour wheel lands on the centre arbor by the arithmetic of the teeth. `layoutProblems` checks that the train fits a 28 mm movement, that no two gears in a plane overlap, and that no hand's shaft pierces a gear; `meshGeometry` gives each side of a mesh the phase that makes teeth meet gaps, tested at random angles. D14 reconciles six meshes with `TRAIN_EFFICIENCY` (0.918 a mesh) without changing it. Six assumptions, one derivation; every scenario's CSV is byte-identical. No decision added.
 

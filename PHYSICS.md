@@ -131,6 +131,41 @@ Nothing in the simulation reads these. They give the 3D view (M10) its going tra
 | minute | centre | 255 | |
 | hour | minute | 75 | hour hand |
 
+### The schematic movement's plates, regulator, and hands
+
+Nothing in the simulation reads these either. They size what the 3D view draws around the train, and `tests/sim/movement.test.ts` proves that the parts fit: nothing leaves the plate, the regulator's parts stand clear of each other and of the train's shafts, and every hand's tip clears the plate's rim. Every figure is an assumption, chosen so the parts read clearly from the camera presets (decision 44); none is the 9R's. The model puts the regulator behind the back plate, so the "regulator" camera preset looks from the back; that is a drawing choice, not a claim about the 9R's layout.
+
+| Quantity | `params.ts` name | Value | Units | Label | Source or justification |
+|---|---|---|---|---|---|
+| Back plate and dial ring radius | `PLATE_RADIUS_M` | 1.5 × 10⁻² | m | Assumption | The 14 mm movement radius of the train plus a 1 mm rim. |
+| Back plate thickness | `PLATE_THICKNESS_M` | 4.0 × 10⁻⁴ | m | Assumption | 0.4 mm: thicker than a gear (0.2 mm), as a plate is. |
+| Rim and strap width | `PLATE_STRAP_WIDTH_M` | 1.2 × 10⁻³ | m | Assumption | 1.2 mm: wide enough to read as a rim at 380 px, narrow enough to leave the train and the regulator visible between the straps. |
+| Planes from the train to the back plate | `PLATE_DEPTH_LAYERS` | 1 | – | Assumption | The plate stands one plane (0.5 mm) below the train's lowest plane: a plane of air above it for the glide pinion, then the plate's 0.4 mm. |
+| Gap behind the plate | `REGULATOR_GAP_M` | 2.0 × 10⁻⁴ | m | Assumption | 0.2 mm of air between the back plate's underside and the tops of the magnet, coil, IC, and crystal, which hang behind it. Only the glide wheel's arbor crosses the plate. The model puts the regulator behind the plate so that one camera preset can look at it from the back; that is a drawing choice, not a claim about where the 9R puts these parts. |
+| Glide wheel magnet radius | `MAGNET_RADIUS_M` | 3.5 × 10⁻³ | m | Assumption | 3.5 mm, a 7 mm disc: the largest that clears the coil with a 0.5 mm gap and the movement's edge. |
+| Glide wheel magnet thickness | `MAGNET_THICKNESS_M` | 6.0 × 10⁻⁴ | m | Assumption | 0.6 mm, so the two poles read as a thick disc. |
+| Coil radius | `COIL_RADIUS_M` | 2.2 × 10⁻³ | m | Assumption | 2.2 mm: a flat coil a little smaller than the magnet's half. |
+| Coil height | `COIL_HEIGHT_M` | 8.0 × 10⁻⁴ | m | Assumption | 0.8 mm, a flat coil. |
+| Coil axis to glide arbor | `COIL_DISTANCE_M` | 6.2 × 10⁻³ | m | Assumption | 3.5 + 2.2 + 0.5 mm gap = 6.2 mm, so the coil stands beside the magnet in the same plane, as the loop widget's coil stands beside its wheel. |
+| Bearing of the coil from the glide arbor | `COIL_BEARING_RAD` | 5.4978 | rad | Assumption | 315°, towards the free corner of the plan, away from the train. |
+| IC side | `IC_SIDE_M` | 3.0 × 10⁻³ | m | Assumption | A 3 mm square chip. |
+| IC thickness | `IC_THICKNESS_M` | 5.0 × 10⁻⁴ | m | Assumption | 0.5 mm. |
+| IC centre | `IC_CENTRE_M` | see table | m | Assumption | (8, −8) mm in the plan: 11.3 mm from the centre, inside the plate, clear of the coil. |
+| Crystal length | `CRYSTAL_LENGTH_M` | 4.0 × 10⁻³ | m | Assumption | A 4 mm can, the order of a 32.768 kHz tuning-fork crystal's. |
+| Crystal diameter | `CRYSTAL_DIAMETER_M` | 1.5 × 10⁻³ | m | Assumption | 1.5 mm, the same order. |
+| Crystal centre | `CRYSTAL_CENTRE_M` | see table | m | Assumption | (10, −1.5) mm in the plan, clear of the glide magnet (6.9 mm across) and the train. |
+| Dial ring width | `DIAL_RING_WIDTH_M` | 1.5 × 10⁻³ | m | Assumption | 1.5 mm, drawn at the plane above the train's highest, so the hands turn over it. |
+| Hand width | `HAND_WIDTH_M` | 8.0 × 10⁻⁴ | m | Assumption | 0.8 mm, so a hand is a bar at 380 px. |
+| Gap between hands' heights | `HAND_RISE_M` | 6.0 × 10⁻⁴ | m | Assumption | 0.6 mm: the hour hand lowest, the minute above it, the seconds hand on top. |
+| Hour hand length | `HOUR_HAND_LENGTH_M` | 6.0 × 10⁻³ | m | Assumption | Shorter than the minute hand, as on every watch. |
+| Minute hand length | `MINUTE_HAND_LENGTH_M` | 1.0 × 10⁻² | m | Assumption | 10 mm, reaching the dial ring. |
+| Seconds hand length | `SECONDS_HAND_LENGTH_M` | 8.0 × 10⁻³ | m | Assumption | 8 mm, on an arbor 6 mm off the centre (the model's seconds arbor is not the centre's; decision 45), so its tip stays inside the plate. |
+
+| Part | Centre (mm) |
+|---|---|
+| `IC_CENTRE_M` | (8, −8) |
+| `CRYSTAL_CENTRE_M` | (10, −1.5) |
+
 ### Mainspring torque curve
 
 `MAINSPRING_TORQUE_CURVE`, fraction of full wind to barrel torque. Straight lines join the points, so stored energy is an exact sum of trapezoids.

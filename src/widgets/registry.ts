@@ -12,4 +12,5 @@ export const WIDGETS: Readonly<Record<string, () => Promise<{ mount: Mount }>>> 
   quartz: () => import('./quartz/index.ts'),
   loop: () => import('./loop/index.ts'),
   'tri-synchro': () => import('./tri-synchro/index.ts'),
+  'movement-3d': () => import('./movement-3d/index.ts'),
 };

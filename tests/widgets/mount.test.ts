@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
-import { createScheduler } from '../../src/runtime/scheduler.ts';
+import { createScheduler, type Scheduler } from '../../src/runtime/scheduler.ts';
 import { mount as mountGenerator } from '../../src/widgets/generator/index.ts';
 import { mount as mountHero } from '../../src/widgets/hero-glide/index.ts';
 import { mount as mountLenz } from '../../src/widgets/lenz-brake/index.ts';
+import { mount as mountMovement } from '../../src/widgets/movement-3d/index.ts';
 import { mount as mountLoop } from '../../src/widgets/loop/index.ts';
 import { mount as mountQuartz } from '../../src/widgets/quartz/index.ts';
 import { mount as mountRunaway } from '../../src/widgets/runaway/index.ts';
@@ -29,6 +30,12 @@ const WIDGETS = [
   { id: 'quartz', mount: mountQuartz, className: 'widget-quartz' },
   { id: 'loop', mount: mountLoop, className: 'widget-loop' },
   { id: 'tri-synchro', mount: mountTri, className: 'widget-tri-synchro' },
+  {
+    id: 'movement-3d',
+    // happy-dom has no WebGL, so this is the plan view that a browser without it gets; the 3D view is e2e's.
+    mount: (el: HTMLElement, o: { scheduler: Scheduler }) => mountMovement(el, { ...o, webgl: false }),
+    className: 'widget-movement-3d',
+  },
 ] as const;
 
 function setup(w: (typeof WIDGETS)[number], options: { reducedMotion?: boolean } = {}) {
@@ -52,7 +59,8 @@ for (const w of WIDGETS) {
   describe(`${w.id}: the widget contract`, () => {
     it('mounts a labelled canvas, readouts, and controls into its slot', () => {
       const { root } = setup(w);
-      expect(root().querySelector('canvas')?.getAttribute('role')).toBe('img');
+      // The 3D view is a focusable group a reader turns, not a picture (decision 46).
+      expect(['img', 'group']).toContain(root().querySelector('canvas')?.getAttribute('role'));
       expect(root().querySelector('canvas')?.getAttribute('aria-label')).toBeTruthy();
       expect(root().querySelectorAll('.readouts dd').length).toBeGreaterThan(2);
       // The Play button, and at least one control of the widget's own: a
@@ -539,5 +547,102 @@ describe('tri-synchro: controls', () => {
     expect(ticks()).toBe(2);
     expect(values()[0]).toBe('6\u202fmin 00\u202fs');
     expect(values()[3]).toBe('8.000\u202frev/s');
+  });
+});
+
+describe('movement-3d: controls', () => {
+  const movement = WIDGETS[7];
+  const turned = (values: () => string[]) => values().at(-1);
+
+  it('says why it shows a plan when the browser has no WebGL', () => {
+    const { root } = setup(movement);
+    const note = root().querySelector<HTMLElement>('.widget-note')!;
+    expect(note.hidden).toBe(false);
+    expect(note.textContent).toMatch(/WebGL/);
+    expect(note.getAttribute('role')).toBe('status');
+  });
+
+  it('opens on the whole movement, with its preset pressed, and moves the pressed state with the reader', () => {
+    const { root } = setup(movement);
+    const pressed = () =>
+      [...root().querySelectorAll<HTMLButtonElement>('button[aria-pressed="true"]')].map((b) => b.textContent);
+    expect(pressed()).toEqual(['Whole movement']);
+    root().querySelector<HTMLButtonElement>('button[aria-label^="Train"]')!.click();
+    expect(pressed()).toEqual(['Train']);
+    root().querySelector<HTMLButtonElement>('button[aria-label^="Regulator"]')!.click();
+    expect(pressed()).toEqual(['Regulator']);
+  });
+
+  it('turns with the arrow keys, even where nothing ticks, and clears the preset', () => {
+    const { root, values, ticks } = setup(movement, { reducedMotion: true });
+    const view = root().querySelector<HTMLCanvasElement>('canvas')!;
+    expect(view.tabIndex).toBe(0);
+    const before = turned(values);
+    const press = (key: string) => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      view.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(press('ArrowLeft')).toBe(true);
+    expect(turned(values)).not.toBe(before);
+    expect(root().querySelectorAll('button[aria-pressed="true"]').length).toBe(0);
+    // Other keys are the browser's: Tab must still leave the view.
+    expect(press('Tab')).toBe(false);
+    expect(ticks()).toBe(0);
+  });
+
+  it('turns by a horizontal drag of a finger, and leaves a vertical one to the page', () => {
+    const { root, values } = setup(movement, { reducedMotion: true });
+    const view = root().querySelector<HTMLCanvasElement>('canvas')!;
+    const send = (type: string, x: number, y: number) =>
+      view.dispatchEvent(
+        Object.assign(new Event(type, { bubbles: true }), {
+          pointerId: 1,
+          pointerType: 'touch',
+          clientX: x,
+          clientY: y,
+          button: 0,
+        }),
+      );
+    const start = turned(values);
+    send('pointerdown', 100, 100);
+    send('pointermove', 100, 160);
+    expect(turned(values)).toBe(start);
+    send('pointermove', 160, 160);
+    expect(turned(values)).not.toBe(start);
+    send('pointerup', 160, 160);
+  });
+
+  it('switches to slow motion and back, and says the rate', () => {
+    const { button, values } = setup(movement);
+    const slow = button('Slow motion, 1/64 of real time: turn the movement slowly enough to follow its teeth');
+    expect(values()).toContain('1×');
+    slow.click();
+    expect(slow.getAttribute('aria-pressed')).toBe('true');
+    expect(values()).toContain('1/64×');
+    slow.click();
+    expect(values()).toContain('1×');
+  });
+
+  it('survives a ten-minute frame gap as one clamped step, still locked at 8 rev/s', () => {
+    const { env, root, ticks, values } = setup(movement);
+    env.setVisible(root(), true);
+    env.frame(0);
+    env.frame(10 * 60 * 1000);
+    expect(ticks()).toBe(2);
+    expect(values()[0]).toBe('8.00\u202frev/s');
+  });
+
+  it('shows the train’s speeds as a watchmaker says them', () => {
+    const { values } = setup(movement);
+    expect(values()).toEqual([
+      '8.00\u202frev/s',
+      '0.097\u202frev/h',
+      '1.00\u202frev/min',
+      '1.000\u202frev/h',
+      '296,229\u202f:\u202f1',
+      '1×',
+      '20\u202f°',
+    ]);
   });
 });

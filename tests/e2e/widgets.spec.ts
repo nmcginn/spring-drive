@@ -15,6 +15,7 @@ const LENZ = '.widget-lenz-brake';
 const QUARTZ = '.widget-quartz';
 const LOOP = '.widget-loop';
 const TRI = '.widget-tri-synchro';
+const MOVEMENT = '.widget-movement-3d';
 
 const WIDGETS = [
   { name: 'hero-glide', selector: HERO, playName: 'the two watches' },
@@ -24,6 +25,7 @@ const WIDGETS = [
   { name: 'quartz', selector: QUARTZ, playName: 'the quartz divider' },
   { name: 'loop', selector: LOOP, playName: 'the regulating loop' },
   { name: 'tri-synchro', selector: TRI, playName: 'the whole movement over its reserve' },
+  { name: 'movement-3d', selector: MOVEMENT, playName: 'the movement model' },
 ] as const;
 
 /** Bring a widget into view; lower widgets mount only as they near the viewport. */
